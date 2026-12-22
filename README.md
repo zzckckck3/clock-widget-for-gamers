@@ -4,6 +4,8 @@
 
 A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with no installation, stays off the taskbar, and lives as an icon in the system tray.
 
+![ClockWidget showing shortcuts, system usage and the clock](docs/screenshot.png)
+
 ## Features
 
 - **Clock**: time, date and weekday (12/24-hour, optional seconds)
