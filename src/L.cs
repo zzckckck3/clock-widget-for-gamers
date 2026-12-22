@@ -251,6 +251,7 @@ namespace ClockWidget
             { "글꼴 파일 추가...", "Add font file..." },
             { "추가한 글꼴 제거", "Remove added font" },
             { "설치하지 않고 이 위젯에서만 씁니다", "Used only by this widget, not installed" },
+            { "글꼴 검색", "Search fonts" },
             { "추가한 글꼴", "added" },
             { "추가할 글꼴 파일 선택", "Choose font files to add" },
             { "글꼴|*.ttf;*.otf;*.ttc|모든 파일|*.*", "Fonts|*.ttf;*.otf;*.ttc|All files|*.*" },

@@ -22,9 +22,14 @@
         </StackPanel></DataTemplate></ComboBox.ItemTemplate>
       </ComboBox></DockPanel>
     <DockPanel Margin="120,0,0,6">
-      <Button x:Name="FontAdd" Content="글꼴 파일 추가..." Padding="12,3" FontSize="13"/>
-      <Button x:Name="FontRemove" Content="추가한 글꼴 제거" Padding="12,3" FontSize="13" Margin="8,0,0,0"/>
-      <TextBlock Text="설치하지 않고 이 위젯에서만 씁니다" FontSize="12" Foreground="#6B7280" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      <Button x:Name="FontRemove" DockPanel.Dock="Right" Content="추가한 글꼴 제거" Padding="10,3" FontSize="13" Margin="6,0,0,0"/>
+      <Button x:Name="FontAdd" DockPanel.Dock="Right" Content="글꼴 파일 추가..." Padding="10,3" FontSize="13" Margin="6,0,0,0"
+              ToolTip="설치하지 않고 이 위젯에서만 씁니다"/>
+      <Grid>
+        <TextBox x:Name="FontSearch" VerticalContentAlignment="Center" Padding="4,2"/>
+        <TextBlock x:Name="FontSearchHint" Text="글꼴 검색" Foreground="#9AA0AA" FontSize="13" Margin="8,0,0,0"
+                   VerticalAlignment="Center" IsHitTestVisible="False"/>
+      </Grid>
     </DockPanel>
     <DockPanel Margin="0,6"><TextBlock Text="굵기" Width="120" VerticalAlignment="Center"/>
       <ComboBox x:Name="Weight" Width="130" HorizontalAlignment="Left">

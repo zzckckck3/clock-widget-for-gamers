@@ -300,7 +300,25 @@ namespace ClockWidget
                 Apply(layoutChanged);
             };
             Find<Button>("FontAdd").Click += delegate { AddFonts(); };
+            Find<Button>("FontAdd").ToolTip = L.T("설치하지 않고 이 위젯에서만 씁니다");
             Find<Button>("FontRemove").Click += delegate { RemoveFont(); };
+
+            TextBox search = Find<TextBox>("FontSearch");
+            search.TextChanged += delegate
+            {
+                Find<UIElement>("FontSearchHint").Visibility = search.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+                FilterFonts();
+                if (search.IsKeyboardFocused && search.Text != "") c.IsDropDownOpen = true;
+            };
+            // 검색칸에서 아래 화살표나 Enter로 목록으로 넘어감
+            search.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key != Key.Down && e.Key != Key.Return) return;
+                e.Handled = true;
+                c.IsDropDownOpen = true;
+                if (c.SelectedItem == null && c.Items.Count > 0) c.SelectedIndex = 0;
+                c.Focus();
+            };
         }
 
         // 추가한 글꼴을 맨 위에, 그 아래 설치된 글꼴
@@ -317,7 +335,24 @@ namespace ClockWidget
             items.Sort(delegate(FontItem a, FontItem b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCulture); });
             items.InsertRange(0, FontFiles.List());
             Find<ComboBox>("Font").ItemsSource = items;
+            FilterFonts();
         }
+
+        // 한국어 이름과 영어 이름 어느 쪽으로 찾아도 됨. 띄어쓰기와 대소문자는 무시
+        void FilterFonts()
+        {
+            string query = Squash(Find<TextBox>("FontSearch").Text);
+            System.ComponentModel.ICollectionView view = System.Windows.Data.CollectionViewSource.GetDefaultView(Find<ComboBox>("Font").ItemsSource);
+            if (view == null) return;
+            view.Filter = query == "" ? null : new Predicate<object>(delegate(object o)
+            {
+                FontItem f = (FontItem)o;
+                string english = f.Family.Source.Substring(f.Family.Source.LastIndexOf('#') + 1);
+                return Squash(f.Name).Contains(query) || Squash(english).Contains(query);
+            });
+        }
+
+        static string Squash(string text) { return text.Replace(" ", "").ToLowerInvariant(); }
 
         void AddFonts()
         {
@@ -332,8 +367,8 @@ namespace ClockWidget
             {
                 try
                 {
-                    List<string> added = FontFiles.Add(path);
-                    if (first == null) first = added[0];
+                    string added = FontFiles.Add(path);
+                    if (first == null) first = added;
                 }
                 catch (Exception) { failed.Add(Path.GetFileName(path)); }
             }
@@ -358,10 +393,10 @@ namespace ClockWidget
                 Program.ShowMessage(L.T("글꼴 파일을 지우지 못했습니다. 위젯을 다시 시작한 뒤 해 보세요."));
                 return;
             }
-            // 같은 파일을 쓰던 글자는 모두 기본 글꼴로
-            string file = source.Split('#')[0];
+            // 같은 파일(폴더)을 쓰던 글자는 모두 기본 글꼴로
+            string location = FontFiles.LocationOf(source);
             foreach (TextStyle s in cfg.Styles.Values)
-                if (s.Font.Split('#')[0] == file) s.Font = "Segoe UI";
+                if (FontFiles.LocationOf(s.Font) == location) s.Font = "Segoe UI";
             FillFonts();
             Apply(layoutChanged);
         }
