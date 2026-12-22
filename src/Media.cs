@@ -73,7 +73,15 @@ namespace ClockWidget
         string shown = null;
         bool unsupported;
 
-        public MediaView(Settings cfg) { this.cfg = cfg; }
+        public MediaView(Settings cfg) { this.cfg = cfg; Root.HorizontalAlignment = HorizontalAlignment.Stretch; }
+
+        string align = "Left";
+        // 배치 영역의 정렬. 블록은 영역 너비를 채우고, 글자가 칸에 들어가면 이 정렬로 놓임
+        public string Align
+        {
+            get { return align; }
+            set { if (value == align) return; align = value; Show(true); }
+        }
 
         public bool Active
         {
@@ -133,46 +141,9 @@ namespace ClockWidget
 
         public void Render() { Show(true); }
 
-        // 정해진 폭의 칸. 글자가 더 길면 2초 멈췄다가 끝까지 흘러가고 처음으로 이어짐
-        FrameworkElement Scroll(string text, double scale, double width, double opacity)
+        Marquee Scroll(string text, double scale, double minWidth, double opacity, double indent)
         {
-            OutlinedText a = Blocks.Text(cfg, "Media", text, scale);
-            a.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double w = a.DesiredSize.Width, h = a.DesiredSize.Height;
-            Canvas box = new Canvas();
-            box.Width = Math.Max(20, width);
-            box.Height = h;
-            box.ClipToBounds = true;
-            box.Opacity = opacity;
-            box.HorizontalAlignment = HorizontalAlignment.Left;
-            if (w <= box.Width) { box.Children.Add(a); return box; }
-            double gap = Math.Max(24, h * 2);
-            OutlinedText b = Blocks.Text(cfg, "Media", text, scale);
-            a.Margin = new Thickness(0, 0, gap, 0);
-            StackPanel row = new StackPanel();
-            row.Orientation = Orientation.Horizontal;
-            row.Children.Add(a);
-            row.Children.Add(b);
-            TranslateTransform move = new TranslateTransform();
-            row.RenderTransform = move;
-            box.Children.Add(row);
-            // 오른쪽 끝을 흐리게 해서 잘린 글자가 이어진다는 걸 보여 줌
-            LinearGradientBrush fade = new LinearGradientBrush();
-            fade.StartPoint = new Point(0, 0);
-            fade.EndPoint = new Point(1, 0);
-            fade.GradientStops.Add(new GradientStop(Colors.Black, 0));
-            fade.GradientStops.Add(new GradientStop(Colors.Black, 0.9));
-            fade.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
-            box.OpacityMask = fade;
-            double distance = w + gap, speed = Math.Max(25, h * 2.2);
-            DoubleAnimationUsingKeyFrames anim = new DoubleAnimationUsingKeyFrames();
-            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2))));
-            anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2 + distance / speed))));
-            anim.RepeatBehavior = RepeatBehavior.Forever;
-            Timeline.SetDesiredFrameRate(anim, 30);   // 게임 중 부담을 줄임
-            move.BeginAnimation(TranslateTransform.XProperty, anim);
-            return box;
+            return new Marquee(Blocks.Text(cfg, "Media", text, scale), Blocks.Text(cfg, "Media", text, scale), minWidth, opacity, Align, indent);
         }
 
         static string Cut(string s)
@@ -195,36 +166,99 @@ namespace ClockWidget
             {
                 OutlinedText none = Blocks.Text(cfg, "Media", "♪ " + L.T("재생 중인 곡 없음"), 0.9);
                 none.Opacity = 0.6;
-                none.HorizontalAlignment = HorizontalAlignment.Left;
+                none.HorizontalAlignment = Align == "Right" ? HorizontalAlignment.Right : Align == "Center" ? HorizontalAlignment.Center : HorizontalAlignment.Left;
                 Root.Children.Add(none);
                 return;
             }
-            // 칸 너비는 곡이 바뀌어도 그대로. 넘치는 글자는 옆으로 흘러감
+            // 칸은 영역 너비를 채우고(최소 너비는 설정값), 곡이 바뀌어도 너비가 그대로. 넘치는 글자만 옆으로 흘러감
             double width = style.Size * Math.Max(6, cfg.MediaWidth);
             OutlinedText note = Blocks.Text(cfg, "Media", "♪ ", 1.1);
-            note.VerticalAlignment = VerticalAlignment.Center;
             note.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double indent = note.DesiredSize.Width;
-            DockPanel titleRow = new DockPanel();
-            titleRow.HorizontalAlignment = HorizontalAlignment.Left;
-            DockPanel.SetDock(note, Dock.Left);
-            titleRow.Children.Add(note);
-            titleRow.Children.Add(Scroll(Cut(last.Title), 1.1, width - indent, 1));
-            Root.Children.Add(titleRow);
-            if (last.Artist != "")
-            {
-                FrameworkElement artist = Scroll(Cut(last.Artist), 0.9, width - indent, 0.75);
-                artist.HorizontalAlignment = HorizontalAlignment.Left;
-                artist.Margin = new Thickness(indent, 0, 0, 0);
-                Root.Children.Add(artist);
-            }
+            double indent = Align == "Left" ? note.DesiredSize.Width : 0;
+            Root.Children.Add(Scroll("♪ " + Cut(last.Title), 1.1, width, 1, 0));
+            if (last.Artist != "") Root.Children.Add(Scroll(Cut(last.Artist), 0.9, width, 0.75, indent));
             StackPanel buttons = new StackPanel();
             buttons.Orientation = Orientation.Horizontal;
-            buttons.Margin = new Thickness(style.Size * 0.6, style.Size * 0.25, 0, 0);
+            buttons.Margin = new Thickness(Align == "Left" ? style.Size * 0.6 : 0, style.Size * 0.25, 0, 0);
+            buttons.HorizontalAlignment = Align == "Right" ? HorizontalAlignment.Right : Align == "Center" ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             buttons.Children.Add(Blocks.Clickable(Blocks.Text(cfg, "Media", "⏮", 1.2), delegate { Send("prev"); }, style.Size * 0.5));
             buttons.Children.Add(Blocks.Clickable(Blocks.Text(cfg, "Media", last.Playing ? "⏸" : "▶", 1.2), delegate { Send("play"); }, style.Size * 0.5));
             buttons.Children.Add(Blocks.Clickable(Blocks.Text(cfg, "Media", "⏭", 1.2), delegate { Send("next"); }, style.Size * 0.5));
             Root.Children.Add(buttons);
+        }
+    }
+
+    // 받은 너비를 채우는 한 줄 글자 칸. 글자가 들어가면 정렬대로 놓고, 넘치면 2초 멈췄다가 흘러가고 처음으로 이어짐
+    class Marquee : Canvas
+    {
+        readonly FrameworkElement first, second;
+        readonly StackPanel row = new StackPanel();
+        readonly TranslateTransform move = new TranslateTransform();
+        readonly double textWidth, gap, speed, indent;
+        readonly string align;
+        double laidOut = -1;
+
+        public Marquee(FrameworkElement a, FrameworkElement b, double minWidth, double opacity, string align, double indent)
+        {
+            first = a; second = b;
+            this.align = align; this.indent = indent;
+            a.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            textWidth = a.DesiredSize.Width;
+            double h = a.DesiredSize.Height;
+            gap = Math.Max(24, h * 2);
+            speed = Math.Max(25, h * 2.2);
+            Height = h;
+            MinWidth = Math.Max(20, minWidth);
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            ClipToBounds = true;
+            Opacity = opacity;
+            row.Orientation = Orientation.Horizontal;
+            row.Children.Add(a);
+            row.Children.Add(b);
+            row.RenderTransform = move;
+            Children.Add(row);
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            Size result = base.ArrangeOverride(size);
+            if (Math.Abs(size.Width - laidOut) > 0.5) { laidOut = size.Width; Layout(size.Width); }
+            return result;
+        }
+
+        void Layout(double width)
+        {
+            double room = width - indent;
+            if (textWidth <= room)
+            {
+                move.BeginAnimation(TranslateTransform.XProperty, null);
+                move.X = 0;
+                second.Visibility = Visibility.Collapsed;
+                first.Margin = new Thickness(0);
+                OpacityMask = null;
+                double left = align == "Center" ? (width - textWidth) / 2 : align == "Right" ? width - textWidth : indent;
+                SetLeft(row, left);
+                return;
+            }
+            SetLeft(row, indent);
+            second.Visibility = Visibility.Visible;
+            first.Margin = new Thickness(0, 0, gap, 0);
+            // 오른쪽 끝을 흐리게 해서 잘린 글자가 이어진다는 걸 보여 줌
+            LinearGradientBrush fade = new LinearGradientBrush();
+            fade.StartPoint = new Point(0, 0);
+            fade.EndPoint = new Point(1, 0);
+            fade.GradientStops.Add(new GradientStop(Colors.Black, 0));
+            fade.GradientStops.Add(new GradientStop(Colors.Black, 0.9));
+            fade.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
+            OpacityMask = fade;
+            double distance = textWidth + gap;
+            DoubleAnimationUsingKeyFrames anim = new DoubleAnimationUsingKeyFrames();
+            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2))));
+            anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2 + distance / speed))));
+            anim.RepeatBehavior = RepeatBehavior.Forever;
+            Timeline.SetDesiredFrameRate(anim, 30);   // 게임 중 부담을 줄임
+            move.BeginAnimation(TranslateTransform.XProperty, anim);
         }
     }
 }

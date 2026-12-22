@@ -363,6 +363,7 @@ namespace ClockWidget
                 Grid.SetRow(host, a.Row); Grid.SetColumn(host, a.Col);
                 Grid.SetRowSpan(host, a.RowSpan); Grid.SetColumnSpan(host, a.ColSpan);
                 e.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), a.Align);
+                if (key == "Media") { media.Align = a.Align; e.HorizontalAlignment = HorizontalAlignment.Stretch; }   // 곡 칸은 영역 너비를 채움
                 e.VerticalAlignment = VerticalAlignment.Center;
                 e.Margin = new Thickness(0);
                 if (a.Box)

@@ -435,7 +435,6 @@ namespace ClockWidget
             { "좁게", "Narrow" },
             { "넓게", "Wide" },
             { "아주 넓게", "Extra wide" },
-            { "곡 제목 칸은 곡이 바뀌어도 너비가 그대로이고, 칸보다 긴 제목은 옆으로 흘러갑니다.", "The song title area keeps its width when the song changes; longer titles scroll sideways." },
             { "배치 비우기", "Clear layout" },
             { "격자에서 블록을 모두 뺍니다. 행과 열 수는 그대로입니다.", "Removes every block from the grid. The number of rows and columns stays." },
             { "블록을 새로 켜면 빈 칸에 저절로 들어갑니다. 비운 블록은 다시 놓을 때까지 위젯에 보이지 않습니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.", "A block you turn on goes into an empty cell automatically. A block you clear stays off the widget until you place it again. Areas of blocks that are off are shown faded; the block appears there when turned on. Rows and columns size themselves to their content." },
@@ -452,6 +451,7 @@ namespace ClockWidget
             { "바로가기 아이콘 사이 간격", "Space between shortcuts" },
             { "바로가기 칸 안쪽 여백", "Shortcut tile padding" },
             { "영역 하나의 안쪽 여백은 그 영역의 테두리·배경에서 정합니다.", "Padding inside a single area is set in that area's Border & background." },
+            { "곡 제목 칸은 배치 영역의 너비를 채우고, 이 너비보다 좁아지지 않습니다. 곡이 바뀌어도 너비는 그대로이고, 칸보다 긴 제목만 옆으로 흘러갑니다.", "The song title area fills its layout area and is never narrower than this. Its width stays the same when the song changes; only titles that don't fit scroll sideways." },
         };
     }
 }
