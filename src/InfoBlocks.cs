@@ -279,7 +279,8 @@ namespace ClockWidget
             return string.Format(L.T("매일 {0}에 초기화"), x.Reset);
         }
 
-        // 항목을 행×열로 놓음. 한 줄 개수만큼 열을 만들고, 채우는 순서에 따라 가로 또는 세로로 먼저 채움
+        // 항목을 행×열로 놓음. 한 줄 개수만큼 열을 만들고, 채우는 순서에 따라 가로 또는 세로로 먼저 채움.
+        // 같은 열의 버튼은 폭을 맞추고, 가로·세로 간격은 같게 둠
         Grid Arrange(List<Border> lines)
         {
             Grid g = new Grid();
@@ -288,17 +289,72 @@ namespace ClockWidget
             for (int c = 0; c < cols; c++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             for (int r = 0; r < rows; r++) g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             bool down = cfg.ChecklistFill == "Column";
-            double gap = Math.Max(10, cfg.Styles["Checklist"].Size);
+            double gap = Math.Max(4, Math.Round(cfg.Styles["Checklist"].Size * 0.45));
             for (int i = 0; i < lines.Count; i++)
             {
                 int r = down ? i % rows : i / cols, c = down ? i / rows : i % cols;
-                Thickness m = lines[i].Margin;
-                lines[i].Margin = new Thickness(c > 0 ? gap : 0, m.Top, 0, m.Bottom);
+                lines[i].Margin = new Thickness(c > 0 ? gap : 0, r > 0 ? gap : 0, 0, 0);
                 Grid.SetRow(lines[i], r);
                 Grid.SetColumn(lines[i], c);
                 g.Children.Add(lines[i]);
             }
             return g;
+        }
+
+        // 완료 표시 색. 스톱워치의 초록과 같고, 어두운 사진과 밝은 사진 어느 쪽에서도 보임
+        const string DoneColor = "#3CCB7F";
+        static readonly Geometry CheckMark = Geometry.Parse("M0,5 L3.5,8.5 L10,1.5");
+
+        static Brush Tinted(Color c, double opacity)
+        {
+            SolidColorBrush b = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * opacity), c.R, c.G, c.B));
+            b.Freeze();
+            return b;
+        }
+
+        // 설정 창 탭처럼 둥근 버튼 모양의 항목 하나. 글자 색에서 테두리와 바탕색을 얻어 사진 위에서도 어울리게 함
+        Border Pill(CheckItem x, TextStyle style)
+        {
+            Color ink = (Color)ColorConverter.ConvertFromString(OutlinedText.ColorOf(cfg, "Checklist"));
+            Color done = (Color)ColorConverter.ConvertFromString(DoneColor);
+            double s = style.Size;
+            OutlinedText t = Blocks.Text(cfg, "Checklist", x.Text, 1);
+            t.Opacity = x.Done ? 0.65 : 1;
+            t.VerticalAlignment = VerticalAlignment.Center;
+            StackPanel content = new StackPanel();
+            content.Orientation = Orientation.Horizontal;
+            if (x.Done)
+            {
+                // 글꼴의 ✓는 √처럼 가늘게 나와서 직접 그림
+                Path check = new Path();
+                check.Data = CheckMark;
+                check.Stroke = Tinted(done, 1);
+                check.StrokeThickness = Math.Max(1.5, s * 0.14);
+                check.StrokeStartLineCap = check.StrokeEndLineCap = PenLineCap.Round;
+                check.StrokeLineJoin = PenLineJoin.Round;
+                check.Stretch = Stretch.Uniform;
+                check.Width = s * 0.75;
+                check.Height = s * 0.75;
+                check.VerticalAlignment = VerticalAlignment.Center;
+                check.Margin = new Thickness(0, 0, s * 0.4, 0);
+                content.Children.Add(check);
+            }
+            content.Children.Add(t);
+            double edge = x.Done ? 1.5 : 1;
+            Border pill = new Border();
+            pill.Child = content;
+            pill.CornerRadius = new CornerRadius(Math.Max(4, s * 0.5));
+            // 테두리 두께가 달라도 버튼 크기는 같게 안쪽 여백을 줄임
+            pill.Padding = new Thickness(s * 0.7 + 1.5 - edge, s * 0.22 + 1.5 - edge, s * 0.7 + 1.5 - edge, s * 0.22 + 1.5 - edge);
+            pill.BorderThickness = new Thickness(edge);
+            pill.BorderBrush = x.Done ? Tinted(done, 0.95) : Tinted(ink, 0.35);
+            Brush rest = x.Done ? Tinted(done, 0.14) : Tinted(ink, 0.10);
+            Brush hover = x.Done ? Tinted(done, 0.24) : Tinted(ink, 0.20);
+            pill.Background = rest;
+            pill.Cursor = Cursors.Hand;
+            pill.MouseEnter += delegate { pill.Background = hover; };
+            pill.MouseLeave += delegate { pill.Background = rest; };
+            return pill;
         }
 
         public void Render()
@@ -313,13 +369,7 @@ namespace ClockWidget
             {
                 if (item.Done && cfg.ChecklistHideDone) continue;
                 CheckItem x = item;
-                OutlinedText t = Blocks.Text(cfg, "Checklist", (x.Done ? "◉ " : "○ ") + x.Text, 1);
-                t.Opacity = x.Done ? 0.45 : 1;
-                Border line = new Border();
-                line.Child = t;
-                line.Margin = new Thickness(0, 1, 0, 1);
-                line.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
-                line.Cursor = Cursors.Hand;
+                Border line = Pill(x, style);
                 string tip = x.Done ? L.T("누르면 다시 할 일로") : L.T("누르면 완료");
                 string note = ResetNote(x);
                 line.ToolTip = note == "" ? tip : tip + "\n" + note;
