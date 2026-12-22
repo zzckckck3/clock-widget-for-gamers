@@ -985,7 +985,7 @@ namespace ClockWidget
             calendar.Tick(now);
             ddayView.Tick(now);
             checklist.Tick(now);
-            // alarms.TimeChanged();
+            alarms.TimeChanged();
             UpdateAlarmText();
             SyncGridHosts();
         }
