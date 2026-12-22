@@ -391,6 +391,8 @@ namespace ClockWidget
             { "체크리스트 글자 크기", "Checklist text size" },
             { "날씨 글자 크기", "Weather text size" },
             { "재생 중인 곡 글자 크기", "Now playing text size" },
+            { "눌러서 시작/정지", "Click to start/stop" },
+            { "구간 {0}", "Lap {0}" },
         };
     }
 }

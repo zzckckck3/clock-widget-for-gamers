@@ -29,9 +29,8 @@ namespace ClockWidget
         readonly Grid backLayer;
         readonly Border hitLayer, photoLayer, tintLayer, edgeLayer;
         readonly DockPanel body;
-        readonly StackPanel watchButtons;
         readonly OutlinedText ampmText = new OutlinedText(), timeText = new OutlinedText(), dateText = new OutlinedText(),
-            dayText = new OutlinedText(), alarmText = new OutlinedText(), watchText = new OutlinedText(), lapText = new OutlinedText();
+            dayText = new OutlinedText(), alarmText = new OutlinedText();
         readonly StackPanel datePanel;
         readonly StackPanel clockPanel;
         readonly FrameworkElement amPmHost, timeHost, alarmHost;
@@ -42,7 +41,7 @@ namespace ClockWidget
         readonly Thumb edgeRight, edgeBottom;
         readonly SystemView system;
         readonly FrameworkElement watchPanel;
-        readonly Button watchStart, watchLap, watchReset;
+        readonly StopwatchView stopwatch;
         readonly Thumb grip;
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly Forms.NotifyIcon tray;
@@ -62,8 +61,6 @@ namespace ClockWidget
         readonly Updater updater = new Updater();
         readonly FeatureHooks hooks = new FeatureHooks();
         readonly LayoutPanel layoutPanel;
-        readonly Stopwatch watch = new Stopwatch();
-        readonly List<TimeSpan> laps = new List<TimeSpan>();
 
         bool dragging, movingClock, resizing, exiting;
         double offX, offY;
@@ -86,7 +83,6 @@ namespace ClockWidget
             hitLayer = Find<Border>("HitLayer");
             edgeLayer = Find<Border>("EdgeLayer");
             body = Find<DockPanel>("Body");
-            watchButtons = Find<StackPanel>("WatchButtons");
             Find<Grid>("AmPmHost").Children.Add(ampmText);
             Find<Grid>("TimeHost").Children.Add(timeText);
             clockPanel = Find<StackPanel>("ClockPanel");
@@ -95,12 +91,8 @@ namespace ClockWidget
             edgeBottom = Find<Thumb>("EdgeBottom");
             datePanel = Find<StackPanel>("DatePanel");
             Find<Grid>("AlarmHost").Children.Add(alarmText);
-            Find<Grid>("WatchHost").Children.Add(watchText);
-            Find<Grid>("LapHost").Children.Add(lapText);
             watchPanel = Find<FrameworkElement>("WatchPanel");
-            watchStart = Find<Button>("WatchStart");
-            watchLap = Find<Button>("WatchLap");
-            watchReset = Find<Button>("WatchReset");
+            stopwatch = new StopwatchView(cfg, (StackPanel)watchPanel, UpdateTimerSpeed);
             grip = Find<Thumb>("Grip");
             amPmHost = Find<FrameworkElement>("AmPmHost");
             timeHost = Find<FrameworkElement>("TimeHost");
@@ -185,10 +177,8 @@ namespace ClockWidget
             tray.BalloonTipClicked += delegate { OpenUpdatePage(); };
 
             HookWindow();
-            HookStopwatch();
 
             UpdatePhoto();
-            UpdateWatch();
             UpdateMode();
 
             timer.Tick += delegate { OnTick(); };
@@ -329,7 +319,6 @@ namespace ClockWidget
             L.English = language == "en";
             window.Title = L.T("시계 위젯");
             UpdateMode();
-            UpdateWatch();
             style.Reload();
             shortcuts.ReloadEditor();
             alarms.ReloadEditor();
@@ -521,7 +510,7 @@ namespace ClockWidget
             keys.Add(new KeyValuePair<string, Action>(cfg.HotkeyStopwatch, delegate
             {
                 if (!cfg.ShowStopwatch) { cfg.ShowStopwatch = true; cfg.Dirty = true; UpdateMode(); style.Sync(); }
-                ToggleWatch();
+                stopwatch.Toggle();
             }));
             keys.Add(new KeyValuePair<string, Action>(cfg.HotkeyPreset, delegate
             {
@@ -610,15 +599,9 @@ namespace ClockWidget
             dateText.Apply(cfg, "Date", 1, false);
             dayText.Apply(cfg, "Day", 1, false);
             alarmText.Apply(cfg, "Alarm", 1, false);
-            watchText.Apply(cfg, "Watch", v ? 0.7 : 1, false);
-            lapText.Apply(cfg, "Watch", 0.38, false);
+            stopwatch.Apply();
+            stopwatch.AlignCents();
             alarmText.Opacity = cfg.Styles["Alarm"].Color == "" ? 0.85 : 1;
-            Brush watchBrush = Program.MakeBrush(OutlinedText.ColorOf(cfg, "Watch"));
-            foreach (Button b in watchButtons.Children)
-            {
-                b.Foreground = watchBrush;
-                b.FontSize = Math.Max(9, cfg.Styles["Watch"].Size * 0.38);
-            }
             Shift(timeText, "Time"); Shift(ampmText, "Time"); Shift(dateText, "Date"); Shift(dayText, "Day");
             Shift(alarmText, "Alarm"); Shift(watchPanel, "Watch"); Shift(analog, "Analog");
             analog.Margin = cfg.Freeform ? new Thickness(0) : new Thickness(0, 0, 0, 8);
@@ -688,8 +671,6 @@ namespace ClockWidget
             bool v = cfg.Vertical;
             ApplyLayout();
             ArrangeDate();
-            watchLap.Content = L.T("구간");
-            watchReset.Content = L.T("초기화");
             clockPanel.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), cfg.AlignX);
             clockPanel.VerticalAlignment = (VerticalAlignment)Enum.Parse(typeof(VerticalAlignment), cfg.AlignY);
             clockOffset.X = cfg.OffsetX;
@@ -701,12 +682,9 @@ namespace ClockWidget
             grip.Visibility = edgeRight.Visibility = edgeBottom.Visibility =
                 cfg.ResizeHandle && !cfg.Locked ? Visibility.Visible : Visibility.Collapsed;
             UpdateWatchVisible();
-            watchButtons.Orientation = v ? Orientation.Vertical : Orientation.Horizontal;
-            foreach (Button b in watchButtons.Children) b.Margin = v ? new Thickness(0, 3, 0, 3) : new Thickness(4, 0, 4, 0);
             UpdateColors();
             UpdateClock();
             UpdateAlarmText();
-            UpdateLaps();
             shortcuts.Render();
             shortcuts.RefreshEditor();
             alarms.RefreshEditor();
@@ -897,44 +875,6 @@ namespace ClockWidget
         }
 
         // ---------- 스톱워치 ----------
-        static string FormatSpan(TimeSpan t)
-        {
-            string s = string.Format("{0:00}:{1:00}.{2:00}", t.Minutes, t.Seconds, t.Milliseconds / 10);
-            return t.TotalHours >= 1 ? (int)t.TotalHours + ":" + s : s;
-        }
-
-        void HookStopwatch()
-        {
-            watchStart.Click += delegate { ToggleWatch(); };
-            watchLap.Click += delegate { if (watch.IsRunning) { laps.Add(watch.Elapsed); UpdateLaps(); } };
-            watchReset.Click += delegate { watch.Reset(); laps.Clear(); UpdateTimerSpeed(); UpdateWatch(); UpdateLaps(); };
-        }
-
-        void ToggleWatch()
-        {
-            if (watch.IsRunning) watch.Stop(); else watch.Start();
-            UpdateTimerSpeed();
-            UpdateWatch();
-        }
-
-        void UpdateWatch()
-        {
-            watchText.Text = FormatSpan(watch.Elapsed);
-            watchStart.Content = watch.IsRunning ? L.T("정지") : watch.ElapsedTicks > 0 ? L.T("계속") : L.T("시작");
-        }
-
-        void UpdateLaps()
-        {
-            List<string> lines = new List<string>();
-            for (int i = laps.Count - 1; i >= 0 && lines.Count < 5; i--)
-            {
-                TimeSpan prev = i > 0 ? laps[i - 1] : TimeSpan.Zero;
-                lines.Add((i + 1) + ".  +" + FormatSpan(laps[i] - prev) + (cfg.Vertical ? "" : "   " + FormatSpan(laps[i])));
-            }
-            lapText.Text = string.Join("\n", lines.ToArray());
-            lapText.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-
         void UpdateWatchVisible()
         {
             watchPanel.Visibility = cfg.ShowStopwatch ? Visibility.Visible : Visibility.Collapsed;
@@ -943,7 +883,7 @@ namespace ClockWidget
 
         void UpdateTimerSpeed()
         {
-            timer.Interval = TimeSpan.FromMilliseconds(watch.IsRunning && cfg.ShowStopwatch ? 40 : 200);
+            timer.Interval = TimeSpan.FromMilliseconds(stopwatch != null && stopwatch.Running && cfg.ShowStopwatch ? 40 : 200);
         }
 
         // ---------- 갱신 ----------
@@ -1011,7 +951,7 @@ namespace ClockWidget
         {
             DateTime now = DateTime.Now;
             UpdateClock();
-            if (cfg.ShowStopwatch) UpdateWatch();
+            if (cfg.ShowStopwatch) stopwatch.Update();
             alarms.Check(now);
             if (now.Minute != lastMinute) { lastMinute = now.Minute; UpdateAlarmText(); RestoreAnchor(); calendar.Tick(now); ddayView.Tick(now); }
             bool visible = window.IsVisible;
