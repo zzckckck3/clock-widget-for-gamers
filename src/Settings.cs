@@ -231,6 +231,8 @@ namespace ClockWidget
 
         // 추가 블록
         public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;
+        // 자동 배치 격자(GridSpec 문자열). 비어 있으면 위의 ...Dock 값으로 처음 한 번 만듦
+        public string GridAreas = "";
         public string InfoDock = "Right";           // 자동 배치에서 달력·D-day·체크리스트·날씨·곡 칸의 자리
         public string AnalogFace = "Classic";
         public string AnalogAccent = "#E5484D";     // 초침 색
@@ -379,6 +381,7 @@ namespace ClockWidget
             ReadFields(this, d);
             foreach (KeyValuePair<string, object> k in keep) GetType().GetField(k.Key).SetValue(this, k.Value);
             KeepOldSystemColumns(d);
+            if (!d.ContainsKey("GridAreas")) GridAreas = "";     // 격자 이전 프리셋은 붙이기 값으로 다시 만듦
             if (d.ContainsKey("Styles")) ReadStyles(this, d);
             ReadShortcuts(this, d);
         }
