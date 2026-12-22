@@ -27,6 +27,12 @@
       <DockPanel Margin="0,4"><TextBlock x:Name="ColumnsT" Width="100" VerticalAlignment="Center"/>
         <TextBox x:Name="ColumnsV" DockPanel.Dock="Right" Width="52" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
         <Slider x:Name="Columns" Minimum="1" Maximum="12" LargeChange="1" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="0,4"><TextBlock Text="아이콘 사이 간격" Width="100" VerticalAlignment="Center"/>
+        <TextBox x:Name="GapV" DockPanel.Dock="Right" Width="52" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
+        <Slider x:Name="Gap" Minimum="0" Maximum="40" LargeChange="4" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="0,4"><TextBlock Text="칸 안쪽 여백" Width="100" VerticalAlignment="Center"/>
+        <TextBox x:Name="PadV" DockPanel.Dock="Right" Width="52" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
+        <Slider x:Name="Pad" Minimum="0" Maximum="30" LargeChange="2" VerticalAlignment="Center"/></DockPanel>
       <DockPanel Margin="0,4">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
           <CheckBox x:Name="Names" Content="이름 표시" VerticalAlignment="Center"/>

@@ -254,6 +254,8 @@ namespace ClockWidget
             }
             Button b = new Button();
             b.Style = (Style)clock.Resources["Tile"];
+            b.Margin = new Thickness(Math.Max(0, cfg.ShortcutGap) / 2);
+            b.Padding = new Thickness(Math.Max(0, cfg.ShortcutPadding));
             b.Content = panel;
             return b;
         }
@@ -371,11 +373,11 @@ namespace ClockWidget
             Border box = new Border();
             box.Width = box.Height = size;
             box.CornerRadius = new CornerRadius(size / 5);
-            box.Background = Program.MakeBrush(ColorOf(s));
+            box.Background = Program.MakeBrush(s.LabelBack != "" ? s.LabelBack : ColorOf(s));
             TextBlock t = new TextBlock();
             t.Text = TwoLines(text);
             t.FontWeight = FontWeights.Bold;
-            t.Foreground = Brushes.White;
+            t.Foreground = s.LabelFore != "" ? Program.MakeBrush(s.LabelFore) : Brushes.White;
             t.TextAlignment = TextAlignment.Center;
             t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             t.FontSize = 20;
@@ -493,6 +495,11 @@ namespace ClockWidget
             };
             NumberBox.Hook(Find<TextBox>("SizeV"), size, null, SyncOptions);
             NumberBox.Hook(Find<TextBox>("ColumnsV"), columns, null, SyncOptions);
+            Slider gap = Find<Slider>("Gap"), pad = Find<Slider>("Pad");
+            gap.ValueChanged += delegate { if (!syncing) { cfg.ShortcutGap = Math.Round(gap.Value); OptionChanged(); } };
+            pad.ValueChanged += delegate { if (!syncing) { cfg.ShortcutPadding = Math.Round(pad.Value); OptionChanged(); } };
+            NumberBox.Hook(Find<TextBox>("GapV"), gap, null, SyncOptions);
+            NumberBox.Hook(Find<TextBox>("PadV"), pad, null, SyncOptions);
             CheckBox names = Find<CheckBox>("Names"), plus = Find<CheckBox>("Plus");
             names.Click += delegate { cfg.ShortcutNames = names.IsChecked == true; OptionChanged(); };
             plus.Click += delegate { cfg.ShortcutAdd = plus.IsChecked == true; OptionChanged(); };
@@ -520,6 +527,10 @@ namespace ClockWidget
                 Find<Slider>("Size").Value = cfg.ShortcutSize;
                 NumberBox.Show(Find<TextBox>("SizeV"), cfg.ShortcutSize.ToString("0"));
                 Find<Slider>("Columns").Value = Columns;
+                Find<Slider>("Gap").Value = cfg.ShortcutGap;
+                NumberBox.Show(Find<TextBox>("GapV"), cfg.ShortcutGap.ToString("0"));
+                Find<Slider>("Pad").Value = cfg.ShortcutPadding;
+                NumberBox.Show(Find<TextBox>("PadV"), cfg.ShortcutPadding.ToString("0"));
                 NumberBox.Show(Find<TextBox>("ColumnsV"), Columns + L.T("개"));
                 Find<TextBlock>("ColumnsT").Text = cfg.Vertical ? L.T("한 줄 (세로)") : L.T("한 줄 (가로)");
                 Find<CheckBox>("Names").IsChecked = cfg.ShortcutNames;
@@ -567,6 +578,16 @@ namespace ClockWidget
                 AddRowButton(buttons, "▲", L.T("앞으로"), index > 0, delegate { Swap(index, index - 1); });
                 AddRowButton(buttons, "▼", L.T("뒤로"), index < cfg.Shortcuts.Count - 1, delegate { Swap(index, index + 1); });
                 AddRowButton(buttons, L.T("아이콘..."), L.T("아이콘 바꾸기"), true, delegate { PickIcon(s); });
+                Button colors = AddRowButton(buttons, L.T("색..."), L.T("글자 칸의 바탕 색과 글자 색"), s.Label.Trim() != "", null);
+                colors.Click += delegate
+                {
+                    ContextMenu m = new ContextMenu();
+                    AddMenu(m, L.T("바탕 색..."), delegate { string c = PickColor(s.LabelBack != "" ? s.LabelBack : ColorOf(s)); if (c != null) { s.LabelBack = c; LabelChanged(s); } });
+                    AddMenu(m, L.T("글자 색..."), delegate { string c = PickColor(s.LabelFore != "" ? s.LabelFore : "#FFFFFF"); if (c != null) { s.LabelFore = c; LabelChanged(s); } });
+                    AddMenu(m, L.T("기본 색으로"), delegate { s.LabelBack = ""; s.LabelFore = ""; LabelChanged(s); });
+                    m.PlacementTarget = colors;
+                    m.IsOpen = true;
+                };
                 AddRowButton(buttons, L.T("삭제"), null, true, delegate { Remove(s); });
                 row.Children.Add(buttons);
 
@@ -581,7 +602,7 @@ namespace ClockWidget
                 label.Margin = new Thickness(0, 0, 6, 0);
                 label.VerticalContentAlignment = VerticalAlignment.Center;
                 label.ToolTip = L.T("아이콘 대신 보일 글자. 비우면 아이콘으로 돌아갑니다.");
-                label.TextChanged += delegate { s.Label = label.Text; cfg.Dirty = true; icon.Child = IconView(s, 24); Render(); };
+                label.TextChanged += delegate { s.Label = label.Text; cfg.Dirty = true; icon.Child = IconView(s, 24); colors.IsEnabled = s.Label.Trim() != ""; Render(); };
                 DockPanel.SetDock(label, Dock.Left);
                 row.Children.Add(label);
 
@@ -595,7 +616,31 @@ namespace ClockWidget
             }
         }
 
-        static void AddRowButton(Panel panel, string text, string tip, bool enabled, Action run)
+        void LabelChanged(Shortcut s)
+        {
+            cfg.Dirty = true;
+            Render();
+            RefreshEditor();
+        }
+
+        // 윈도우 기본 색 고르기 창. 취소하면 null
+        static string PickColor(string current)
+        {
+            using (System.Windows.Forms.ColorDialog d = new System.Windows.Forms.ColorDialog())
+            {
+                d.FullOpen = true;
+                try
+                {
+                    Color c = (Color)ColorConverter.ConvertFromString(current);
+                    d.Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+                }
+                catch (FormatException) { }
+                if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+                return string.Format("#{0:X2}{1:X2}{2:X2}", d.Color.R, d.Color.G, d.Color.B);
+            }
+        }
+
+        static Button AddRowButton(Panel panel, string text, string tip, bool enabled, Action run)
         {
             Button b = new Button();
             b.Content = text;
@@ -603,8 +648,9 @@ namespace ClockWidget
             b.IsEnabled = enabled;
             b.Padding = new Thickness(7, 3, 7, 3);
             b.Margin = new Thickness(5, 0, 0, 0);
-            b.Click += delegate { run(); };
+            if (run != null) b.Click += delegate { run(); };
             panel.Children.Add(b);
+            return b;
         }
 
         void Swap(int a, int b)

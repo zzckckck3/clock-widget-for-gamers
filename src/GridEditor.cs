@@ -45,6 +45,7 @@ namespace ClockWidget
             if (canvas == null) return;
             Load();
             Refresh();
+            foreach (Action a in spacingSyncs) a();
         }
 
         void Changed()
@@ -158,7 +159,50 @@ namespace ClockWidget
 
             p.Children.Add(Note(L.T("칸을 누르거나 여러 칸을 끌어서 고르면 메뉴가 열립니다. 블록 넣기·옮기기, 정렬, 테두리·배경, 비우기를 할 수 있습니다. 여러 칸을 고르면 한 영역으로 합쳐집니다.")));
             p.Children.Add(Note(L.T("블록을 새로 켜면 빈 칸에 저절로 들어갑니다. 비운 블록은 다시 놓을 때까지 위젯에 보이지 않습니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.")));
+            p.Children.Add(Spacing("블록 사이 간격", 0, 60, delegate { return cfg.GridGap; }, delegate(double v) { cfg.GridGap = v; }));
+            p.Children.Add(Spacing("바로가기 아이콘 사이 간격", 0, 40, delegate { return cfg.ShortcutGap; }, delegate(double v) { cfg.ShortcutGap = v; }));
+            p.Children.Add(Spacing("바로가기 칸 안쪽 여백", 0, 30, delegate { return cfg.ShortcutPadding; }, delegate(double v) { cfg.ShortcutPadding = v; }));
+            p.Children.Add(Note(L.T("영역 하나의 안쪽 여백은 그 영역의 테두리·배경에서 정합니다.")));
             Refresh();
+        }
+
+        // 간격 슬라이더 한 줄. 숫자를 직접 적어도 됨
+        readonly List<Action> spacingSyncs = new List<Action>();
+
+        DockPanel Spacing(string label, double min, double max, Func<double> get, Action<double> set)
+        {
+            DockPanel row = new DockPanel();
+            row.Margin = new Thickness(0, 6, 0, 0);
+            TextBlock name = new TextBlock();
+            name.Text = L.T(label);
+            name.Width = 170;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(name);
+            TextBox box = new TextBox();
+            box.Width = 52;
+            box.Margin = new Thickness(6, 0, 0, 0);
+            box.TextAlignment = TextAlignment.Right;
+            box.VerticalContentAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(box, Dock.Right);
+            row.Children.Add(box);
+            Slider s = new Slider();
+            s.Minimum = min; s.Maximum = max; s.LargeChange = 4;
+            s.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(s);
+            bool busy = false;
+            Action show = delegate { busy = true; s.Value = get(); NumberBox.Show(box, get().ToString("0")); busy = false; };
+            s.ValueChanged += delegate
+            {
+                if (busy) return;
+                set(Math.Round(s.Value));
+                NumberBox.Show(box, Math.Round(s.Value).ToString("0"));
+                cfg.Dirty = true;
+                hooks.Layout();
+            };
+            NumberBox.Hook(box, s, null, show);
+            spacingSyncs.Add(show);
+            show();
+            return row;
         }
 
         // ---------- 그리기 ----------

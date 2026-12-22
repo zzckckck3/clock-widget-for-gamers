@@ -62,6 +62,7 @@ namespace ClockWidget
         public string Target = "";  // 웹 주소, 전체 경로, 또는 설정 폴더 기준 상대 경로
         public string Icon = "";    // 직접 고른 아이콘(설정 폴더 기준 상대 경로)
         public string Label = "";   // 아이콘 대신 보일 글자. 비우면 아이콘
+        public string LabelBack = "", LabelFore = "";   // 글자 칸의 바탕·글자 색. 비우면 자동 색, 흰 글자
     }
 
     class DDay
@@ -189,6 +190,9 @@ namespace ClockWidget
         // 처음 실행: 왼쪽부터 바로가기 칸, 시스템 사용량, 시계
         public string ShortcutDock = "Left";
         public double ShortcutSize = 28;
+        public double GridGap = 16;          // 배치 격자에서 블록 사이 간격
+        public double ShortcutGap = 4;       // 바로가기 칸 사이 간격
+        public double ShortcutPadding = 5;   // 칸 안쪽 여백(아이콘과 칸 테두리 사이, 마우스를 올리면 밝아지는 부분)
         public int ShortcutColumns = 2, ShortcutColumnsVertical = 2;
 
         // 글자 종류와 설정 창에 보이는 이름
@@ -366,7 +370,7 @@ namespace ClockWidget
             foreach (Dictionary<string, object> a in Records(d, "Shortcuts"))
             {
                 Shortcut x = new Shortcut();
-                x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Target = Get(a, "Target", ""); x.Icon = Get(a, "Icon", ""); x.Label = Get(a, "Label", "");
+                x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Target = Get(a, "Target", ""); x.Icon = Get(a, "Icon", ""); x.Label = Get(a, "Label", ""); x.LabelBack = Get(a, "LabelBack", ""); x.LabelFore = Get(a, "LabelFore", "");
                 if (x.Target != "") s.Shortcuts.Add(x);
             }
         }
@@ -507,7 +511,7 @@ namespace ClockWidget
             foreach (Shortcut c in Shortcuts)
             {
                 Dictionary<string, object> x = new Dictionary<string, object>();
-                x["Id"] = c.Id; x["Name"] = c.Name; x["Target"] = c.Target; x["Icon"] = c.Icon; x["Label"] = c.Label;
+                x["Id"] = c.Id; x["Name"] = c.Name; x["Target"] = c.Target; x["Icon"] = c.Icon; x["Label"] = c.Label; x["LabelBack"] = c.LabelBack; x["LabelFore"] = c.LabelFore;
                 shortcuts.Add(x);
             }
             d["Shortcuts"] = shortcuts;

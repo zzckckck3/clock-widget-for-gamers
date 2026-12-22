@@ -56,7 +56,6 @@ namespace ClockWidget
         readonly MediaView media;
         readonly StackPanel infoPanel = new StackPanel();
         readonly Grid gridLayer = new Grid();       // 자동 배치 격자
-        const double GridGap = 16;
         readonly ListEditors lists;
         readonly Hotkeys hotkeys = new Hotkeys();
         readonly Updater updater = new Updater();
@@ -123,7 +122,6 @@ namespace ClockWidget
             // 자동 배치 격자가 몸통을 채움. 시계도 격자의 한 영역
             body.Children.Remove(clockPanel);
             body.Children.Add(gridLayer);
-            gridLayer.Margin = new Thickness(-GridGap / 2);
 
             System.ComponentModel.DependencyPropertyDescriptor vis =
                 System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement));
@@ -344,6 +342,8 @@ namespace ClockWidget
             string text = spec.ToString();
             if (text != cfg.GridAreas) { cfg.GridAreas = text; cfg.Dirty = true; }
 
+            double gap = Math.Max(0, cfg.GridGap);
+            gridLayer.Margin = new Thickness(-gap / 2);     // 바깥쪽에는 간격을 두지 않음
             foreach (UIElement host in gridLayer.Children) ((Grid)host).Children.Clear();
             gridLayer.Children.Clear();
             gridLayer.RowDefinitions.Clear();
@@ -358,7 +358,7 @@ namespace ClockWidget
                 GridArea a = spec.Find(key);
                 if (a == null) continue;            // 자리가 없으면(꺼진 블록) 화면에서 뺌
                 Grid host = new Grid();
-                host.Margin = new Thickness(GridGap / 2);
+                host.Margin = new Thickness(gap / 2);
                 host.VerticalAlignment = a.Box ? VerticalAlignment.Stretch : VerticalAlignment.Center;
                 Grid.SetRow(host, a.Row); Grid.SetColumn(host, a.Col);
                 Grid.SetRowSpan(host, a.RowSpan); Grid.SetColumnSpan(host, a.ColSpan);

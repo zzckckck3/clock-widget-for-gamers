@@ -27,12 +27,13 @@
     <!-- 바로가기 칸 -->
     <Style x:Key="Tile" TargetType="Button">
       <Setter Property="Margin" Value="2"/>
+      <Setter Property="Padding" Value="5"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="B" CornerRadius="8" Background="#01909090" Padding="5">
+            <Border x:Name="B" CornerRadius="8" Background="#01909090" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
