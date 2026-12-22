@@ -12,6 +12,34 @@ namespace ClockWidget
         public int Row, Col, RowSpan = 1, ColSpan = 1;
         public string Align = "Center"; // Left, Center, Right
 
+        // 영역을 감싸는 상자(선택). 끄더라도 모양 값은 남겨 둠
+        public bool Box;
+        public string BoxColor = DefBoxColor, BorderColor = DefBorderColor;
+        public int BoxOpacity = DefBoxOpacity, BorderOpacity = DefBorderOpacity;   // 0~100
+        public double BorderWidth = DefBorderWidth, Radius = DefRadius, Padding = DefPadding;
+
+        public const string DefBoxColor = "#000000", DefBorderColor = "#FFFFFF";
+        public const int DefBoxOpacity = 25, DefBorderOpacity = 35;
+        public const double DefBorderWidth = 1, DefRadius = 12, DefPadding = 10;
+
+        // 상자 모양이 기본값과 다른지(저장할 필요가 있는지)
+        public bool HasBoxStyle
+        {
+            get
+            {
+                return Box || BoxColor != DefBoxColor || BorderColor != DefBorderColor || BoxOpacity != DefBoxOpacity
+                    || BorderOpacity != DefBorderOpacity || BorderWidth != DefBorderWidth || Radius != DefRadius || Padding != DefPadding;
+            }
+        }
+
+        public void CopyStyle(GridArea from)
+        {
+            Align = from.Align;
+            Box = from.Box; BoxColor = from.BoxColor; BorderColor = from.BorderColor;
+            BoxOpacity = from.BoxOpacity; BorderOpacity = from.BorderOpacity;
+            BorderWidth = from.BorderWidth; Radius = from.Radius; Padding = from.Padding;
+        }
+
         public bool Covers(int r, int c) { return r >= Row && r < Row + RowSpan && c >= Col && c < Col + ColSpan; }
 
         public bool Overlaps(int r, int c, int rs, int cs)
@@ -20,7 +48,9 @@ namespace ClockWidget
         }
     }
 
-    // 자동 배치: 행×열 격자에 블록마다 영역을 정함. 설정에는 "행,열|키:행,열,행수,열수,정렬;..." 로 저장
+    // 자동 배치: 행×열 격자에 블록마다 영역을 정함. 설정에는 "행,열|키:행,열,행수,열수,정렬;..." 로 저장.
+    // 상자 모양이 있으면 정렬 뒤에 ",box|nobox,상자색,상자불투명도,테두리색,테두리불투명도,테두리두께,모서리,안쪽여백"을 덧붙임
+    // (예전 버전은 정렬 뒤의 값을 읽지 않으므로 그대로 열림)
     class GridSpec
     {
         public const int Max = 8;
@@ -62,10 +92,10 @@ namespace ClockWidget
         public void Set(string key, int r, int c, int rs, int cs)
         {
             GridArea old = Find(key);
-            string align = old != null ? old.Align : "Center";
             Areas.RemoveAll(delegate(GridArea a) { return a.Key == key || a.Overlaps(r, c, rs, cs); });
             GridArea n = new GridArea();
-            n.Key = key; n.Row = r; n.Col = c; n.RowSpan = rs; n.ColSpan = cs; n.Align = align;
+            if (old != null) n.CopyStyle(old);
+            n.Key = key; n.Row = r; n.Col = c; n.RowSpan = rs; n.ColSpan = cs;
             Areas.Add(n);
         }
 
@@ -116,9 +146,32 @@ namespace ClockWidget
             StringBuilder s = new StringBuilder();
             s.Append(Rows).Append(',').Append(Cols).Append('|');
             foreach (GridArea a in Areas)
+            {
                 s.Append(a.Key).Append(':').Append(a.Row).Append(',').Append(a.Col).Append(',')
-                 .Append(a.RowSpan).Append(',').Append(a.ColSpan).Append(',').Append(a.Align).Append(';');
+                 .Append(a.RowSpan).Append(',').Append(a.ColSpan).Append(',').Append(a.Align);
+                if (a.HasBoxStyle)
+                    s.Append(',').Append(a.Box ? "box" : "nobox").Append(',').Append(a.BoxColor).Append(',').Append(a.BoxOpacity)
+                     .Append(',').Append(a.BorderColor).Append(',').Append(a.BorderOpacity)
+                     .Append(',').Append(Num(a.BorderWidth)).Append(',').Append(Num(a.Radius)).Append(',').Append(Num(a.Padding));
+                s.Append(';');
+            }
             return s.ToString();
+        }
+
+        static string Num(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+
+        static double ParseNum(string t, double min, double max, double def)
+        {
+            double v;
+            if (!double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out v) || double.IsNaN(v)) return def;
+            return Math.Max(min, Math.Min(max, v));
+        }
+
+        static string ParseColor(string t, string def)
+        {
+            if (t == null || t.Length != 7 || t[0] != '#') return def;
+            for (int i = 1; i < 7; i++) if (Uri.IsHexDigit(t[i]) == false) return def;
+            return t.ToUpperInvariant();
         }
 
         public static GridSpec Parse(string text)
@@ -144,6 +197,17 @@ namespace ClockWidget
                     a.RowSpan = Math.Max(1, int.Parse(n[2], CultureInfo.InvariantCulture));
                     a.ColSpan = Math.Max(1, int.Parse(n[3], CultureInfo.InvariantCulture));
                     if (n.Length > 4 && (n[4] == "Left" || n[4] == "Right" || n[4] == "Center")) a.Align = n[4];
+                    if (n.Length > 12 && (n[5] == "box" || n[5] == "nobox"))
+                    {
+                        a.Box = n[5] == "box";
+                        a.BoxColor = ParseColor(n[6], GridArea.DefBoxColor);
+                        a.BoxOpacity = (int)ParseNum(n[7], 0, 100, GridArea.DefBoxOpacity);
+                        a.BorderColor = ParseColor(n[8], GridArea.DefBorderColor);
+                        a.BorderOpacity = (int)ParseNum(n[9], 0, 100, GridArea.DefBorderOpacity);
+                        a.BorderWidth = ParseNum(n[10], 0, 20, GridArea.DefBorderWidth);
+                        a.Radius = ParseNum(n[11], 0, 100, GridArea.DefRadius);
+                        a.Padding = ParseNum(n[12], 0, 60, GridArea.DefPadding);
+                    }
                     if (g.Find(key) == null) g.Areas.Add(a);
                 }
                 g.Resize(g.Rows, g.Cols);

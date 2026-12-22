@@ -24,7 +24,6 @@ namespace ClockWidget
         GridSpec spec;
         Canvas canvas;
         ComboBox rowsBox, colsBox;
-        TextBlock freeNote;
         Rectangle selection;
         bool syncing, dragging;
         int startR, startC, endR, endC;
@@ -66,18 +65,6 @@ namespace ClockWidget
                 colsBox.SelectedIndex = spec.Cols - 1;
             }
             finally { syncing = false; }
-            if (cfg.Freeform)
-            {
-                freeNote.Text = L.T("지금은 자유 배치 중이라 이 격자가 쓰이지 않습니다. 시계를 우클릭 → 자동 배치로 되돌리기를 하면 적용됩니다.");
-                freeNote.Foreground = Program.MakeBrush("#B45309");
-                freeNote.FontWeight = FontWeights.SemiBold;
-            }
-            else
-            {
-                freeNote.Text = L.T("자유 배치(우클릭 → 배치 편집) 중에는 이 격자가 쓰이지 않습니다.");
-                freeNote.Foreground = Program.MakeBrush("#6B7280");
-                freeNote.FontWeight = FontWeights.Normal;
-            }
             Draw();
         }
 
@@ -164,8 +151,6 @@ namespace ClockWidget
 
             p.Children.Add(Note(L.T("격자를 끌어 칸을 고른 뒤(여러 칸을 고르면 합쳐짐) 넣을 블록을 고르세요. 놓인 블록을 누르면 바꾸기, 정렬, 지우기를 할 수 있습니다.")));
             p.Children.Add(Note(L.T("켜져 있는데 자리가 없는 블록은 빈 칸에 저절로 들어갑니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.")));
-            freeNote = Note("");
-            p.Children.Add(freeNote);
             Refresh();
         }
 
@@ -200,8 +185,8 @@ namespace ClockWidget
                 string color;
                 if (!Colors.TryGetValue(a.Key, out color)) color = "#E5E7EB";
                 b.Background = Program.MakeBrush(color);
-                b.BorderBrush = Program.MakeBrush("#8A93A5");
-                b.BorderThickness = new Thickness(1);
+                b.BorderBrush = Program.MakeBrush(a.Box ? "#2B3240" : "#8A93A5");
+                b.BorderThickness = new Thickness(a.Box ? 2 : 1);
                 if (!shown) b.Opacity = 0.45;
                 Grid g = new Grid();
                 TextBlock t = new TextBlock();
@@ -225,8 +210,31 @@ namespace ClockWidget
                                          : a.Align == "Right" ? HorizontalAlignment.Right : HorizontalAlignment.Center;
                 mark.Margin = new Thickness(6, 0, 6, 5);
                 g.Children.Add(mark);
+                if (a.Box)
+                {
+                    // 상자 표시: 오른쪽 위에 상자 색·테두리를 담은 작은 네모
+                    Border chip = new Border();
+                    chip.Width = chip.Height = 12;
+                    chip.CornerRadius = new CornerRadius(3);
+                    chip.Background = Program.MakeBrush(a.BoxColor);
+                    chip.BorderBrush = Program.MakeBrush(a.BorderColor == a.BoxColor ? "#2B3240" : a.BorderColor);
+                    chip.BorderThickness = new Thickness(2);
+                    chip.HorizontalAlignment = HorizontalAlignment.Right;
+                    chip.VerticalAlignment = VerticalAlignment.Top;
+                    chip.Margin = new Thickness(0, 4, 4, 0);
+                    Border ring = new Border();     // 바깥 선이 있어야 밝은/어두운 색 모두 보임
+                    ring.CornerRadius = new CornerRadius(4);
+                    ring.BorderBrush = Program.MakeBrush("#4B5563");
+                    ring.BorderThickness = new Thickness(1);
+                    ring.HorizontalAlignment = HorizontalAlignment.Right;
+                    ring.VerticalAlignment = VerticalAlignment.Top;
+                    ring.Margin = new Thickness(0, 3, 3, 0);
+                    ring.Child = chip;
+                    chip.Margin = new Thickness(0);
+                    g.Children.Add(ring);
+                }
                 b.Child = g;
-                b.ToolTip = GridSpec.NameOf(a.Key) + " · " + AlignName(a.Align);
+                b.ToolTip = GridSpec.NameOf(a.Key) + " · " + AlignName(a.Align) + (a.Box ? " · " + L.T("박스") : "");
                 Place(b, a.Row, a.Col);
             }
             selection = new Rectangle();
@@ -361,6 +369,12 @@ namespace ClockWidget
                 m.Items.Add(i);
             }
             m.Items.Add(new Separator());
+            MenuItem box = new MenuItem();
+            box.Header = L.T("박스...");
+            box.IsChecked = a.Box;
+            string boxKey = a.Key;
+            box.Click += delegate { OpenBox(boxKey); };
+            m.Items.Add(box);
             MenuItem clear = new MenuItem();
             clear.Header = L.T("지우기");
             clear.Click += delegate { spec.Areas.Remove(a); Changed(); };
@@ -371,9 +385,182 @@ namespace ClockWidget
         // 영역은 그대로 두고 안에 든 블록만 바꿈
         void Replace(GridArea a, string key)
         {
-            string align = a.Align;
+            GridArea style = new GridArea();
+            style.CopyStyle(a);
             spec.Set(key, a.Row, a.Col, a.RowSpan, a.ColSpan);
-            spec.Find(key).Align = align;
+            spec.Find(key).CopyStyle(style);
+        }
+    
+
+        // ---------- 박스 ----------
+        static readonly string[] BoxSwatches =
+        {
+            "#000000", "#3A3F4B", "#6B7280", "#FFFFFF", "#FFD6E0", "#FFDFC8", "#FFF4BD", "#DDF2C4", "#CBE7FB", "#DDD3F7", "#F0D3F2"
+        };
+
+        Window boxWin;
+
+        // 블록 영역을 감싸는 박스의 모양을 고르는 작은 창. 바꾸는 즉시 위젯에 적용
+        void OpenBox(string key)
+        {
+            if (boxWin != null) boxWin.Close();
+            GridArea first = spec.Find(key);
+            if (first == null) return;
+            first.Box = true;     // 박스를 고르러 왔으니 켜서 바로 보이게 함(처음이면 기본 모양)
+            Changed();
+
+            Window w = new Window();
+            boxWin = w;
+            w.Title = L.T("박스") + " - " + GridSpec.NameOf(key);
+            w.Owner = Window.GetWindow(canvas);
+            w.WindowStartupLocation = w.Owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+            w.SizeToContent = SizeToContent.WidthAndHeight;
+            w.ResizeMode = ResizeMode.NoResize;
+            w.ShowInTaskbar = false;
+            w.Closed += delegate { if (boxWin == w) boxWin = null; };
+
+            StackPanel p = new StackPanel();
+            p.Width = 340;
+            Border frame = new Border();
+            frame.Padding = new Thickness(16, 14, 16, 14);
+            frame.Child = p;
+            w.Content = frame;
+
+            // 편집기가 설정을 다시 읽을 때마다 영역 객체가 바뀌므로 매번 키로 찾음
+            Func<GridArea> area = delegate { return spec.Find(key); };
+            bool[] loading = { true };
+            Action<Action<GridArea>> edit = delegate(Action<GridArea> change)
+            {
+                if (loading[0]) return;
+                GridArea a = area();
+                if (a == null) { w.Close(); return; }
+                change(a);
+                Changed();
+            };
+
+            CheckBox use = new CheckBox();
+            use.Content = L.T("박스 사용");
+            use.FontWeight = FontWeights.SemiBold;
+            use.IsChecked = first.Box;
+            use.Margin = new Thickness(0, 0, 0, 10);
+            use.Click += delegate { edit(delegate(GridArea a) { a.Box = use.IsChecked == true; }); };
+            p.Children.Add(use);
+
+            p.Children.Add(ColorRow(L.T("박스 색"), first.BoxColor, delegate(string hex) { edit(delegate(GridArea a) { a.BoxColor = hex; }); }));
+            p.Children.Add(SliderRow(L.T("박스 투명도"), 0, 100, 1, 100 - first.BoxOpacity, "%",
+                delegate(double v) { edit(delegate(GridArea a) { a.BoxOpacity = 100 - (int)Math.Round(v); }); }));
+            p.Children.Add(ColorRow(L.T("테두리 색"), first.BorderColor, delegate(string hex) { edit(delegate(GridArea a) { a.BorderColor = hex; }); }));
+            p.Children.Add(SliderRow(L.T("테두리 투명도"), 0, 100, 1, 100 - first.BorderOpacity, "%",
+                delegate(double v) { edit(delegate(GridArea a) { a.BorderOpacity = 100 - (int)Math.Round(v); }); }));
+            p.Children.Add(SliderRow(L.T("테두리 두께"), 0, 6, 0.5, first.BorderWidth, "px",
+                delegate(double v) { edit(delegate(GridArea a) { a.BorderWidth = v; }); }));
+            p.Children.Add(SliderRow(L.T("모서리 둥글기"), 0, 40, 1, first.Radius, "px",
+                delegate(double v) { edit(delegate(GridArea a) { a.Radius = v; }); }));
+            p.Children.Add(SliderRow(L.T("안쪽 여백"), 0, 40, 1, first.Padding, "px",
+                delegate(double v) { edit(delegate(GridArea a) { a.Padding = v; }); }));
+
+            Button close = new Button();
+            close.Content = L.T("닫기");
+            close.Padding = new Thickness(18, 4, 18, 4);
+            close.Margin = new Thickness(0, 12, 0, 0);
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.IsCancel = true;
+            close.Click += delegate { w.Close(); };
+            p.Children.Add(close);
+
+            loading[0] = false;
+            w.Show();
+        }
+
+        static TextBlock RowLabel(string text)
+        {
+            TextBlock t = new TextBlock();
+            t.Text = text;
+            t.Margin = new Thickness(0, 6, 0, 3);
+            return t;
+        }
+
+        // 색 한 줄: 미리 정한 색 견본 + #RRGGBB 입력 칸
+        static StackPanel ColorRow(string label, string start, Action<string> set)
+        {
+            StackPanel p = new StackPanel();
+            p.Children.Add(RowLabel(label));
+            WrapPanel row = new WrapPanel();
+            TextBox hex = new TextBox();
+            Border current = new Border();
+            Action<string> show = delegate(string h)
+            {
+                current.Background = Program.MakeBrush(h);
+                if (!hex.IsKeyboardFocused) hex.Text = h;
+            };
+            current.Width = 22; current.Height = 22;
+            current.CornerRadius = new CornerRadius(4);
+            current.BorderBrush = Program.MakeBrush("#4B5563");
+            current.BorderThickness = new Thickness(1);
+            current.Margin = new Thickness(0, 0, 6, 0);
+            current.VerticalAlignment = VerticalAlignment.Center;
+            hex.Width = 74;
+            hex.VerticalContentAlignment = VerticalAlignment.Center;
+            hex.Margin = new Thickness(0, 0, 10, 0);
+            hex.ToolTip = "#RRGGBB";
+            Action commit = delegate
+            {
+                string t = "#" + hex.Text.Trim().TrimStart('#').ToUpperInvariant();
+                bool ok = t.Length == 7;
+                for (int i = 1; ok && i < 7; i++) ok = Uri.IsHexDigit(t[i]);
+                if (ok) { show(t); set(t); }
+            };
+            hex.LostKeyboardFocus += delegate { commit(); };
+            hex.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Return) { commit(); e.Handled = true; } };
+            row.Children.Add(current);
+            row.Children.Add(hex);
+            foreach (string c in BoxSwatches)
+            {
+                string color = c;
+                Border sw = new Border();
+                sw.Width = sw.Height = 16;
+                sw.CornerRadius = new CornerRadius(3);
+                sw.Background = Program.MakeBrush(color);
+                sw.BorderBrush = Program.MakeBrush("#9CA3AF");
+                sw.BorderThickness = new Thickness(1);
+                sw.Margin = new Thickness(0, 3, 3, 3);
+                sw.Cursor = Cursors.Hand;
+                sw.ToolTip = color;
+                sw.MouseLeftButtonUp += delegate { show(color); hex.Text = color; set(color); };
+                row.Children.Add(sw);
+            }
+            show(start);
+            p.Children.Add(row);
+            return p;
+        }
+
+        // 숫자 한 줄: 슬라이더 + 값 표시
+        static StackPanel SliderRow(string label, double min, double max, double step, double start, string unit, Action<double> set)
+        {
+            StackPanel p = new StackPanel();
+            p.Children.Add(RowLabel(label));
+            DockPanel row = new DockPanel();
+            TextBlock value = new TextBlock();
+            value.Width = 46;
+            value.TextAlignment = TextAlignment.Right;
+            value.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(value, Dock.Right);
+            Slider s = new Slider();
+            s.Minimum = min; s.Maximum = max;
+            s.SmallChange = step; s.LargeChange = step * 5;
+            s.TickFrequency = step; s.IsSnapToTickEnabled = true;
+            s.VerticalAlignment = VerticalAlignment.Center;
+            s.Value = Math.Max(min, Math.Min(max, start));
+            value.Text = s.Value.ToString("0.#") + unit;
+            s.ValueChanged += delegate
+            {
+                value.Text = s.Value.ToString("0.#") + unit;
+                set(s.Value);
+            };
+            row.Children.Add(value);
+            row.Children.Add(s);
+            p.Children.Add(row);
+            return p;
         }
     }
 }

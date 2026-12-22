@@ -365,16 +365,40 @@ namespace ClockWidget
                 if (a == null) continue;            // 자리가 없으면(꺼진 블록) 화면에서 뺌
                 Grid host = new Grid();
                 host.Margin = new Thickness(GridGap / 2);
-                host.VerticalAlignment = VerticalAlignment.Center;
+                host.VerticalAlignment = a.Box ? VerticalAlignment.Stretch : VerticalAlignment.Center;
                 Grid.SetRow(host, a.Row); Grid.SetColumn(host, a.Col);
                 Grid.SetRowSpan(host, a.RowSpan); Grid.SetColumnSpan(host, a.ColSpan);
                 e.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), a.Align);
                 e.VerticalAlignment = VerticalAlignment.Center;
                 e.Margin = new Thickness(0);
+                if (a.Box)
+                {
+                    // 영역 전체를 채우는 상자를 블록 뒤에 깔고, 블록은 테두리+안쪽 여백만큼 안으로 들임
+                    Border box = new Border();
+                    box.Tag = BoxTag;
+                    box.IsHitTestVisible = false;
+                    box.Background = AlphaBrush(a.BoxColor, a.BoxOpacity);
+                    box.BorderBrush = AlphaBrush(a.BorderColor, a.BorderOpacity);
+                    box.BorderThickness = new Thickness(a.BorderWidth);
+                    box.CornerRadius = new CornerRadius(a.Radius);
+                    host.Children.Add(box);
+                    e.Margin = new Thickness(a.BorderWidth + a.Padding);
+                }
                 host.Children.Add(e);
                 gridLayer.Children.Add(host);
             }
             SyncGridHosts();
+        }
+
+        const string BoxTag = "GridBox";
+
+        static Brush AlphaBrush(string hex, int opacity)
+        {
+            Color c = (Color)ColorConverter.ConvertFromString(hex);
+            c.A = (byte)Math.Round(Math.Max(0, Math.Min(100, opacity)) * 2.55);
+            SolidColorBrush b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
         }
 
         // 블록이 숨으면 그 칸의 간격도 없앰
@@ -384,7 +408,8 @@ namespace ClockWidget
             {
                 Grid host = (Grid)h;
                 bool any = false;
-                foreach (UIElement e in host.Children) if (e.Visibility == Visibility.Visible) any = true;
+                foreach (UIElement e in host.Children)
+                    if (e.Visibility == Visibility.Visible && !BoxTag.Equals(((FrameworkElement)e).Tag)) any = true;   // 상자만 남으면 숨김
                 host.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             }
         }
