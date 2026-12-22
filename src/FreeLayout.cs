@@ -76,6 +76,13 @@ namespace ClockWidget
         }
 
         public bool Editing { get { return editing; } }
+
+        // 지금 화면에 보이는 블록인지
+        public bool IsShown(string key)
+        {
+            Block b = blocks.Find(delegate(Block x) { return x.Key == key; });
+            return b != null && panel.Children.Contains(b.Wrapper) && FreePanel.Shown(b.Wrapper);
+        }
         public bool Moving { get { return moving != null; } }
 
         public void Add(string key, params FrameworkElement[] parts)

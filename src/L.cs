@@ -374,6 +374,23 @@ namespace ClockWidget
             { "성탄절", "Christmas" },
             { "대체공휴일", "Substitute holiday" },
             { "{0} ~ {1} 사이 숫자를 적고 Enter", "Type a number from {0} to {1}, then Enter" },
+            { "블록을 끌어서 옮기세요. Alt를 누르면 붙지 않습니다. 아래는 지금 보이는 블록의 크기 설정입니다.", "Drag blocks to move them; hold Alt to stop snapping. Below are size settings for the blocks on screen." },
+            { "편집 끝내기", "Done" },
+            { "시간 글자 크기", "Time text size" },
+            { "날짜 글자 크기", "Date text size" },
+            { "요일 글자 크기", "Weekday text size" },
+            { "아날로그 시계 지름", "Analog clock diameter" },
+            { "다음 알람 글자 크기", "Alarm text size" },
+            { "스톱워치 글자 크기", "Stopwatch text size" },
+            { "시스템 사용량 글자 크기", "System usage text size" },
+            { "시스템 한 줄 개수", "System items per row" },
+            { "바로가기 아이콘 크기", "Shortcut icon size" },
+            { "바로가기 한 줄 개수", "Shortcuts per row" },
+            { "달력 글자 크기", "Calendar text size" },
+            { "D-day 글자 크기", "D-day text size" },
+            { "체크리스트 글자 크기", "Checklist text size" },
+            { "날씨 글자 크기", "Weather text size" },
+            { "재생 중인 곡 글자 크기", "Now playing text size" },
         };
     }
 }

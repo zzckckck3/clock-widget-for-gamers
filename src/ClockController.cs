@@ -61,6 +61,7 @@ namespace ClockWidget
         readonly Hotkeys hotkeys = new Hotkeys();
         readonly Updater updater = new Updater();
         readonly FeatureHooks hooks = new FeatureHooks();
+        readonly LayoutPanel layoutPanel;
         readonly Stopwatch watch = new Stopwatch();
         readonly List<TimeSpan> laps = new List<TimeSpan>();
 
@@ -162,6 +163,7 @@ namespace ClockWidget
             hooks.WeatherChanged = delegate { weather.Refresh(); };
             style = new StyleEditor(cfg, UpdateColors, UpdatePhoto, UpdateMode, BuildToggles(), system, SetLanguage, hooks);
             presets = new PresetManager(cfg, CaptureState, ApplyPreset);
+            layoutPanel = new LayoutPanel(cfg, free.IsShown, delegate { UpdateMode(); style.Sync(); }, EndLayoutEdit);
 
             tray = new Forms.NotifyIcon();
             using (Stream s = Program.Resource("app.ico"))
@@ -345,11 +347,20 @@ namespace ClockWidget
                 cfg.Freeform = true;
             }
             free.SetEditing(!free.Editing, Program.MakeBrush(cfg.TextColor));
+            if (free.Editing) layoutPanel.Open(window); else layoutPanel.Close();
+        }
+
+        void EndLayoutEdit()
+        {
+            if (free.Editing) free.SetEditing(false, null);
+            layoutPanel.Close();
+            cfg.Dirty = true;
         }
 
         void ResetLayout()
         {
             free.SetEditing(false, null);
+            layoutPanel.Close();
             cfg.Freeform = false;
             cfg.Layout = "";
             UpdateMode();
@@ -699,6 +710,7 @@ namespace ClockWidget
             shortcuts.Render();
             shortcuts.RefreshEditor();
             alarms.RefreshEditor();
+            layoutPanel.Refresh();
             RestoreAnchor();
         }
 
