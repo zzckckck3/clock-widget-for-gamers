@@ -260,7 +260,7 @@ namespace ClockWidget
         // 프리셋에 담지 않는 값(모양이 아니라 내 정보나 동작)
         static readonly string[] NotInPreset =
         {
-            "Language", "WeatherPlace", "WeatherLat", "WeatherLon",
+            "Language",
             "HotkeyToggle", "HotkeySettings", "HotkeyStopwatch", "HotkeyPreset", "FullscreenMode", "CheckUpdates"
         };
 
@@ -310,29 +310,7 @@ namespace ClockWidget
                         s.Presets.Add(p);
                     }
                 }
-                foreach (Dictionary<string, object> a in Records(d, "DDays"))
-                {
-                    DDay x = new DDay();
-                    DateTime date;
-                    x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Yearly = Get(a, "Yearly", false);
-                    if (DateTime.TryParseExact(Get(a, "Date", ""), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) x.Date = date;
-                    s.DDays.Add(x);
-                }
-                foreach (Dictionary<string, object> a in Records(d, "Checklist"))
-                {
-                    CheckItem x = new CheckItem();
-                    x.Id = Get(a, "Id", x.Id); x.Text = Get(a, "Text", ""); x.Done = Get(a, "Done", false);
-                    // 초기화 시각이 없던 이전 버전 항목은 매일 0시. 완료한 때를 모르면 지금으로 보아 바로 풀리지 않게 함
-                    string reset = Get(a, "Reset", "00:00");
-                    x.Reset = reset == "" ? "" : (CheckItem.NormalizeReset(reset) ?? "00:00");
-                    DateTime at;
-                    if (x.Done)
-                    {
-                        if (DateTime.TryParseExact(Get(a, "DoneAt", ""), "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out at)) x.DoneAt = at;
-                        else { x.DoneAt = DateTime.Now; s.Dirty = true; }
-                    }
-                    s.Checklist.Add(x);
-                }
+                ReadLists(s, d);
                 if (d.TryGetValue("Alarms", out list) && list is IEnumerable)
                 {
                     foreach (object o in (IEnumerable)list)
@@ -389,13 +367,23 @@ namespace ClockWidget
             // 프리셋에 담지 않는 값은 예전 프리셋에 들어 있어도 지금 값을 지킴
             Dictionary<string, object> keep = new Dictionary<string, object>();
             foreach (string k in NotInPreset) keep[k] = GetType().GetField(k).GetValue(this);
+            // 예전 버전 프리셋에 없는 값(그 뒤에 생긴 설정)은 기본값으로. 지금 값이 남아 프리셋과 다르게 보이지 않게 함
+            Settings fresh = new Settings();
+            foreach (FieldInfo f in SimpleFields(GetType()))
+                if (!d.ContainsKey(f.Name)) f.SetValue(this, f.GetValue(fresh));
             ReadFields(this, d);
             foreach (KeyValuePair<string, object> k in keep) GetType().GetField(k.Key).SetValue(this, k.Value);
             KeepOldSystemColumns(d);
             Freeform = false;       // 자유 배치로 저장한 예전 프리셋도 격자로 보임
             if (!d.ContainsKey("GridAreas")) GridAreas = "";     // 격자 이전 프리셋은 붙이기 값으로 다시 만듦
-            if (d.ContainsKey("Styles")) ReadStyles(this, d);
+            if (d.ContainsKey("Styles"))
+            {
+                foreach (KeyValuePair<string, TextStyle> k in fresh.Styles)
+                    foreach (FieldInfo f in SimpleFields(typeof(TextStyle))) f.SetValue(Styles[k.Key], f.GetValue(k.Value));
+                ReadStyles(this, d);
+            }
             ReadShortcuts(this, d);
+            ReadLists(this, d);
         }
 
         // 이전 버전은 세로 모드나 왼쪽·오른쪽 배치에서 시스템 사용량을 한 줄에 하나만 보였음. 보이던 모양을 지킴
@@ -515,7 +503,59 @@ namespace ClockWidget
                 shortcuts.Add(x);
             }
             d["Shortcuts"] = shortcuts;
+            List<object> ddays = new List<object>();
+            foreach (DDay x in DDays)
+            {
+                Dictionary<string, object> o = new Dictionary<string, object>();
+                o["Id"] = x.Id; o["Name"] = x.Name; o["Date"] = x.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); o["Yearly"] = x.Yearly;
+                ddays.Add(o);
+            }
+            List<object> checks = new List<object>();
+            foreach (CheckItem x in Checklist)
+            {
+                Dictionary<string, object> o = new Dictionary<string, object>();
+                o["Id"] = x.Id; o["Text"] = x.Text; o["Done"] = x.Done; o["Reset"] = x.Reset;
+                o["DoneAt"] = x.Done ? x.DoneAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) : "";
+                checks.Add(o);
+            }
+            d["DDays"] = ddays; d["Checklist"] = checks;
             return d;
+        }
+
+        // D-day와 체크리스트. 목록이 들어 있을 때만 바꿈(이 목록이 없던 예전 프리셋은 지금 목록을 지킴)
+        static void ReadLists(Settings s, Dictionary<string, object> d)
+        {
+            if (d.ContainsKey("DDays"))
+            {
+                s.DDays.Clear();
+                foreach (Dictionary<string, object> a in Records(d, "DDays"))
+                {
+                    DDay x = new DDay();
+                    DateTime date;
+                    x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Yearly = Get(a, "Yearly", false);
+                    if (DateTime.TryParseExact(Get(a, "Date", ""), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) x.Date = date;
+                    s.DDays.Add(x);
+                }
+            }
+            if (d.ContainsKey("Checklist"))
+            {
+                s.Checklist.Clear();
+                foreach (Dictionary<string, object> a in Records(d, "Checklist"))
+                {
+                    CheckItem x = new CheckItem();
+                    x.Id = Get(a, "Id", x.Id); x.Text = Get(a, "Text", ""); x.Done = Get(a, "Done", false);
+                    // 초기화 시각이 없던 이전 버전 항목은 매일 0시. 완료한 때를 모르면 지금으로 보아 바로 풀리지 않게 함
+                    string reset = Get(a, "Reset", "00:00");
+                    x.Reset = reset == "" ? "" : (CheckItem.NormalizeReset(reset) ?? "00:00");
+                    DateTime at;
+                    if (x.Done)
+                    {
+                        if (DateTime.TryParseExact(Get(a, "DoneAt", ""), "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out at)) x.DoneAt = at;
+                        else { x.DoneAt = DateTime.Now; s.Dirty = true; }
+                    }
+                    s.Checklist.Add(x);
+                }
+            }
         }
 
         public void Save()
@@ -536,23 +576,8 @@ namespace ClockWidget
                 x["Id"] = p.Id; x["Name"] = p.Name; x["Data"] = p.Data;
                 presets.Add(x);
             }
-            List<object> ddays = new List<object>();
-            foreach (DDay x in DDays)
-            {
-                Dictionary<string, object> o = new Dictionary<string, object>();
-                o["Id"] = x.Id; o["Name"] = x.Name; o["Date"] = x.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); o["Yearly"] = x.Yearly;
-                ddays.Add(o);
-            }
-            List<object> checks = new List<object>();
-            foreach (CheckItem x in Checklist)
-            {
-                Dictionary<string, object> o = new Dictionary<string, object>();
-                o["Id"] = x.Id; o["Text"] = x.Text; o["Done"] = x.Done; o["Reset"] = x.Reset;
-                o["DoneAt"] = x.Done ? x.DoneAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) : "";
-                checks.Add(o);
-            }
             Dictionary<string, object> d = Write();
-            d["Alarms"] = alarms; d["Presets"] = presets; d["DDays"] = ddays; d["Checklist"] = checks;
+            d["Alarms"] = alarms; d["Presets"] = presets;
             try
             {
                 Directory.CreateDirectory(Folder);

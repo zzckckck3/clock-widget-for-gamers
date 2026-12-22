@@ -447,6 +447,7 @@ namespace ClockWidget
             UpdatePhoto();
             UpdateMode();
             style.Sync();
+            weather.Refresh();      // 프리셋마다 날씨 지역이 다를 수 있음
             cfg.DeleteUnusedFiles(before);     // 어느 프리셋에도 저장하지 않은 사진 등은 정리
             cfg.Dirty = true;
         }
