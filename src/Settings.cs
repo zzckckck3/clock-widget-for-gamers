@@ -119,6 +119,8 @@ namespace ClockWidget
         public string AlignX = "Center", AlignY = "Center";     // 위젯 안에서 시계가 놓이는 자리
         public double OffsetX = 0, OffsetY = 0;
         public double MinWidth = 0, MinHeight = 0;              // 0이면 내용에 맞춤
+        public bool Freeform;                                   // 자유 배치
+        public string Layout = "";                              // 자유 배치에서 블록 자리 ("Time:10,20;Date:12,90")
 
         public bool ShowTime = true, ShowDate = true, ShowYear = true, ShowWeekday = true, ShowAmPm = true, ShowAlarm = true;
         public bool ShowBack = true, ShowPhoto = true, ShowBorder = true, ShowOutline = true;

@@ -74,7 +74,7 @@ namespace ClockWidget
             Dock dock;
             if (!Enum.TryParse(cfg.SystemDock, out dock)) dock = Dock.Bottom;
             DockPanel.SetDock(grid, dock);
-            const double gap = 12;
+            double gap = cfg.Freeform ? 0 : 12;     // 자유 배치에서는 자리를 직접 정하므로 간격 없음
             grid.Margin = new Thickness(dock == Dock.Right ? gap : 0, dock == Dock.Bottom ? gap : 0,
                                         dock == Dock.Left ? gap : 0, dock == Dock.Top ? gap : 0);
             TextStyle style = cfg.Styles["System"];
@@ -150,7 +150,7 @@ namespace ClockWidget
                 if (m.Fill != null) m.Fill.Width = barWidth * Math.Min(100, v.Value) / 100;
                 if (m.Name == "RAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.RamUsedGb, last.RamTotalGb);
             }
-            bool side = cfg.SystemDock == "Left" || cfg.SystemDock == "Right";
+            bool side = !cfg.Freeform && (cfg.SystemDock == "Left" || cfg.SystemDock == "Right");
             grid.Columns = Math.Max(1, Math.Min(shown, cfg.Vertical || side ? 1 : cfg.SystemColumns));
             grid.Visibility = cfg.ShowSystem && shown > 0 ? Visibility.Visible : Visibility.Collapsed;
         }

@@ -34,6 +34,10 @@ namespace ClockWidget
             dayText = new OutlinedText(), alarmText = new OutlinedText(), watchText = new OutlinedText(), lapText = new OutlinedText();
         readonly StackPanel datePanel;
         readonly StackPanel clockPanel;
+        readonly FrameworkElement amPmHost, timeHost, alarmHost;
+        readonly UIElement shortcutGrid, systemGrid;
+        readonly FreePanel freeLayer = new FreePanel();
+        readonly FreeLayout free;
         readonly TranslateTransform clockOffset = new TranslateTransform();
         readonly Thumb edgeRight, edgeBottom;
         readonly SystemView system;
@@ -84,6 +88,30 @@ namespace ClockWidget
             watchLap = Find<Button>("WatchLap");
             watchReset = Find<Button>("WatchReset");
             grip = Find<Thumb>("Grip");
+            amPmHost = Find<FrameworkElement>("AmPmHost");
+            timeHost = Find<FrameworkElement>("TimeHost");
+            alarmHost = Find<FrameworkElement>("AlarmHost");
+            shortcutGrid = Find<UIElement>("ShortcutGrid");
+            systemGrid = Find<UIElement>("SystemGrid");
+
+            // 자유 배치용 판. 자동 배치에서는 숨겨 둠
+            freeLayer.Visibility = Visibility.Collapsed;
+            body.Children.Insert(body.Children.IndexOf(clockPanel), freeLayer);
+            free = new FreeLayout(cfg, freeLayer, delegate { return CursorPoint; });
+            free.Add("Time", amPmHost, timeHost);
+            free.Add("Date", dateText);
+            free.Add("Day", dayText);
+            free.Add("Alarm", alarmHost);
+            free.Add("Watch", watchPanel);
+            free.Add("System", (FrameworkElement)systemGrid);
+            free.Add("Shortcuts", (FrameworkElement)shortcutGrid);
+            free.Moved += delegate { RestoreAnchor(); };
+            // 빈 곳을 없애느라 블록이 당겨진 만큼 창을 옮겨 화면에서는 제자리에 있게 함
+            free.Shifted += delegate(Vector v)
+            {
+                if (cfg.AnchorX == "") window.Left += v.X * cfg.Scale;
+                if (cfg.AnchorY == "") window.Top += v.Y * cfg.Scale;
+            };
 
             scale = new ScaleTransform(cfg.Scale, cfg.Scale);
             root.LayoutTransform = scale;
@@ -184,6 +212,8 @@ namespace ClockWidget
             list.Add(Check(L.T("바로가기 칸"), cfg.ShowShortcuts, delegate { cfg.ShowShortcuts = !cfg.ShowShortcuts; }));
             list.Add(Check(L.T("시스템 사용량"), cfg.ShowSystem, delegate { cfg.ShowSystem = !cfg.ShowSystem; }));
             list.Add(Check(L.T("세로 모드"), cfg.Vertical, delegate { cfg.Vertical = !cfg.Vertical; }));
+            list.Add(Check(L.T("배치 편집"), free.Editing, ToggleLayoutEdit));
+            if (cfg.Freeform) list.Add(Item(L.T("자동 배치로 되돌리기"), ResetLayout));
             list.Add(size);
             list.Add(null);
             list.Add(Check(L.T("가장자리에 붙기"), cfg.Snap, delegate { SetSnap(!cfg.Snap); }));
@@ -243,6 +273,46 @@ namespace ClockWidget
             alarms.ReloadEditor();
             presets.ReloadEditor();
             cfg.Dirty = true;
+        }
+
+        // ---------- 자유 배치 ----------
+        // 처음 켜면 지금 보이는 배치를 그대로 출발점으로 삼음
+        void ToggleLayoutEdit()
+        {
+            if (!cfg.Freeform)
+            {
+                free.Capture(body);
+                cfg.Freeform = true;
+            }
+            free.SetEditing(!free.Editing, Program.MakeBrush(cfg.TextColor));
+        }
+
+        void ResetLayout()
+        {
+            free.SetEditing(false, null);
+            cfg.Freeform = false;
+            cfg.Layout = "";
+            UpdateMode();
+            style.Sync();
+        }
+
+        // 블록을 자유 배치 판에 넣거나, 원래 자리(시계 칸, 위젯 가장자리)로 돌려놓음
+        void ApplyLayout()
+        {
+            if (cfg.Freeform)
+            {
+                free.Attach(Program.MakeBrush(cfg.TextColor));
+                freeLayer.Visibility = Visibility.Visible;
+                clockPanel.Visibility = Visibility.Collapsed;
+                return;
+            }
+            free.Release();
+            freeLayer.Visibility = Visibility.Collapsed;
+            clockPanel.Visibility = Visibility.Visible;
+            clockPanel.Children.Clear();
+            foreach (UIElement e in new UIElement[] { amPmHost, timeHost, alarmHost, watchPanel }) clockPanel.Children.Add(e);
+            if (VisualTreeHelper.GetParent(shortcutGrid) == null) body.Children.Insert(0, shortcutGrid);
+            if (VisualTreeHelper.GetParent(systemGrid) == null) body.Children.Insert(1, systemGrid);
         }
 
         // ---------- 프리셋 ----------
@@ -399,6 +469,12 @@ namespace ClockWidget
         // 날짜와 요일을 놓는 순서와 방향
         void ArrangeDate()
         {
+            if (cfg.Freeform)
+            {
+                // 날짜와 요일은 각자 블록이 됨
+                dateText.Margin = dayText.Margin = new Thickness(0);
+                return;
+            }
             string place = cfg.DayPlace;
             bool before = place == "Left" || place == "Above";
             bool stacked = cfg.Vertical || place == "Above" || place == "Below";
@@ -443,6 +519,7 @@ namespace ClockWidget
         void UpdateMode()
         {
             bool v = cfg.Vertical;
+            ApplyLayout();
             ArrangeDate();
             watchLap.Content = L.T("구간");
             watchReset.Content = L.T("초기화");
@@ -529,7 +606,7 @@ namespace ClockWidget
         // 붙어 있던 가장자리를 유지하고, 화면 밖으로 나가지 않게 함
         void RestoreAnchor()
         {
-            if (dragging || resizing || !window.IsVisible) return;
+            if (dragging || resizing || free.Moving || !window.IsVisible) return;
             double w = window.ActualWidth, h = window.ActualHeight, x = window.Left, y = window.Top;
             Rect a = WorkArea(new Point(x + w / 2, y + h / 2));
             if (cfg.AnchorX == "L") x = a.Left; else if (cfg.AnchorX == "R") x = a.Right - w;
@@ -762,7 +839,7 @@ namespace ClockWidget
             if (cfg.ShowStopwatch) UpdateWatch();
             alarms.Check(now);
             if (now.Minute != lastMinute) { lastMinute = now.Minute; UpdateAlarmText(); RestoreAnchor(); }
-            if (cfg.Dirty && !dragging && !resizing) Save();
+            if (cfg.Dirty && !dragging && !resizing && !free.Moving) Save();
         }
     }
 }

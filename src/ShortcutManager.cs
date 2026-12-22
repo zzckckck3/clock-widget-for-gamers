@@ -201,7 +201,7 @@ namespace ClockWidget
             Dock dock;
             if (!Enum.TryParse(cfg.ShortcutDock, out dock)) dock = Dock.Bottom;
             DockPanel.SetDock(grid, dock);
-            const double gap = 12;
+            double gap = cfg.Freeform ? 0 : 12;     // 자유 배치에서는 자리를 직접 정하므로 간격 없음
             grid.Margin = new Thickness(dock == Dock.Right ? gap : 0, dock == Dock.Bottom ? gap : 0,
                                         dock == Dock.Left ? gap : 0, dock == Dock.Top ? gap : 0);
             grid.Columns = Math.Min(Columns, count);
