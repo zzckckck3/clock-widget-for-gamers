@@ -13,7 +13,7 @@ namespace ClockWidget
     {
         public Action Layout;                       // 전체 다시 그리기
         public Action<string> OpenText, OpenColor;  // 설정 창의 글자 탭, 색상 탭 열기
-        public Action EditDDays, EditChecklist;
+        public Action EditDDays, EditChecklist, EditShortcuts, EditAlarms, ManagePresets, SavePreset;
         public Func<List<string>> ApplyHotkeys;     // 다시 등록하고 실패한 단축키를 돌려줌
         public Action<Action<string>> CheckUpdate;
         public Action WeatherChanged;
@@ -162,12 +162,18 @@ namespace ClockWidget
             scroll.Content = p;
             host.Children.Add(scroll);
 
+            // 우클릭 메뉴에서 빠진 편집 창도 모두 여기서 열 수 있게 함
+            p.Children.Add(Head("편집"));
+            p.Children.Add(Across(Btn("바로가기 편집...", hooks.EditShortcuts), Btn("알람...", hooks.EditAlarms),
+                                  Btn("D-day...", hooks.EditDDays), Btn("체크리스트...", hooks.EditChecklist)));
+            p.Children.Add(Across(Btn("프리셋 관리...", hooks.ManagePresets), Btn("현재 상태를 새 프리셋으로 저장", hooks.SavePreset)));
+            p.Children.Add(Line());
             p.Children.Add(Head("아날로그 시계"));
             string[][] faces = new string[AnalogClock.Faces.Length][];
             for (int i = 0; i < faces.Length; i++) faces[i] = AnalogClock.Faces[i];
             p.Children.Add(Row("모양", Choice(faces, delegate { return cfg.AnalogFace; }, delegate(string v) { cfg.AnalogFace = v; cfg.ShowAnalog = true; }, 160)));
             p.Children.Add(Across(Btn("글꼴·크기·색...", delegate { hooks.OpenText("Analog"); }), Btn("초침 색...", delegate { hooks.OpenColor("Accent"); })));
-            p.Children.Add(Note("크기는 글자 탭의 '글자 크기'가 시계 지름이 됩니다. 우클릭 → 아날로그 시계로 디지털 시계와 바꿀 수 있습니다."));
+            p.Children.Add(Note("크기는 글자 탭의 '글자 크기'가 시계 지름이 됩니다. 켜고 끄기는 켜기/끄기 탭의 '아날로그 시계'와 '시간'에서 합니다."));
 
             p.Children.Add(Line());
             p.Children.Add(Head("달력 · D-day · 체크리스트 · 날씨 · 재생 중인 곡"));
@@ -181,7 +187,6 @@ namespace ClockWidget
                 delegate { return cfg.ChecklistColumns.ToString(); }, delegate(string v) { cfg.ChecklistColumns = int.Parse(v); }, 110)));
             p.Children.Add(Row("할 일 채우는 순서", Choice(new string[][] { new string[] { "Row", "가로로 먼저" }, new string[] { "Column", "세로로 먼저" } },
                 delegate { return cfg.ChecklistFill; }, delegate(string v) { cfg.ChecklistFill = v; }, 110)));
-            p.Children.Add(Across(Btn("D-day 편집...", hooks.EditDDays), Btn("체크리스트 편집...", hooks.EditChecklist)));
             StackPanel kinds = Across();
             foreach (string[] k in new string[][] {
                 new string[] { "Calendar", "달력" }, new string[] { "DDay", "D-day" }, new string[] { "Checklist", "체크리스트" },

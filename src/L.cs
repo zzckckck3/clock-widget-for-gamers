@@ -270,7 +270,7 @@ namespace ClockWidget
             { "초침 색...", "Second hand color..." },
             { "글꼴·크기·색...", "Font, size, color..." },
             { "글꼴·크기·색", "Font, size, color" },
-            { "크기는 글자 탭의 '글자 크기'가 시계 지름이 됩니다. 우클릭 → 아날로그 시계로 디지털 시계와 바꿀 수 있습니다.", "On the Text tab, 'Text size' sets the clock's diameter. Right-click → Analog clock switches between the analog and digital clock." },
+            { "크기는 글자 탭의 '글자 크기'가 시계 지름이 됩니다. 켜고 끄기는 켜기/끄기 탭의 '아날로그 시계'와 '시간'에서 합니다.", "Its size is the text size on the Text tab. Turn it on or off with 'Analog clock' and 'Time' on the On/Off tab." },
             { "달력 · D-day · 체크리스트 · 날씨 · 재생 중인 곡", "Calendar · D-day · Checklist · Weather · Now playing" },
             { "자리 (자동 배치)", "Position (auto layout)" },
             { "주 시작 요일", "Week starts on" },
@@ -425,6 +425,7 @@ namespace ClockWidget
             { "5개", "5" },
             { "6개", "6" },
             { "박스 테두리 투명도", "Border transparency" },
+            { "편집", "Edit" },
         };
     }
 }

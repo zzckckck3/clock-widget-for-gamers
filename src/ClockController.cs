@@ -142,6 +142,10 @@ namespace ClockWidget
             hooks.Layout = UpdateMode;
             hooks.EditDDays = lists.ShowDDays;
             hooks.EditChecklist = lists.ShowChecklist;
+            hooks.EditShortcuts = delegate { shortcuts.ShowEditor(); };
+            hooks.EditAlarms = delegate { alarms.ShowEditor(); };
+            hooks.ManagePresets = delegate { presets.ShowEditor(); };
+            hooks.SavePreset = delegate { presets.SaveNew(); };
             hooks.ApplyHotkeys = ApplyHotkeys;
             hooks.CheckUpdate = delegate(Action<string> report) { updater.Check(window.Dispatcher, delegate(string f) { OnUpdate(f, false); report(f); }); };
             hooks.WeatherChanged = delegate { weather.Refresh(); };
@@ -202,13 +206,6 @@ namespace ClockWidget
         // null은 구분선. 시계 우클릭과 트레이 우클릭이 같은 메뉴를 씀
         List<MenuEntry> BuildMenu()
         {
-            MenuEntry size = Item(L.T("크기"), null);
-            size.Children = new List<MenuEntry>();
-            foreach (int p in new int[] { 50, 75, 100, 125, 150, 200, 300 })
-            {
-                double value = p / 100.0;
-                size.Children.Add(Item(p + "%", delegate { SetScale(value); }));
-            }
             MenuEntry preset = Item(L.T("프리셋"), null);
             preset.Children = new List<MenuEntry>();
             foreach (Preset p in cfg.Presets)
@@ -232,28 +229,17 @@ namespace ClockWidget
             blocks.Children.Add(Check(L.T("날씨"), cfg.ShowWeather, delegate { cfg.ShowWeather = !cfg.ShowWeather; }));
             blocks.Children.Add(Check(L.T("재생 중인 곡"), cfg.ShowMedia, delegate { cfg.ShowMedia = !cfg.ShowMedia; }));
 
+            // 우클릭 메뉴는 자주 쓰는 것만. 나머지는 모두 설정 창에 있음
             List<MenuEntry> list = new List<MenuEntry>();
             list.Add(Item(window.IsVisible ? L.T("시계 숨기기") : L.T("시계 보이기"), ToggleClock));
             if (updater.NewVersion != "") list.Add(Item(string.Format(L.T("새 버전 {0} 받기..."), updater.NewVersion), OpenUpdatePage));
             list.Add(null);
             list.Add(Item(L.T("설정..."), style.Show));
-            list.Add(Item(L.English ? "한국어로 전환" : "Switch to English", delegate { SetLanguage(L.English ? "ko" : "en"); }));
-            list.Add(Item(L.T("바로가기 편집..."), shortcuts.ShowEditor));
-            list.Add(Item(L.T("알람..."), alarms.ShowEditor));
-            list.Add(Item(L.T("D-day..."), lists.ShowDDays));
-            list.Add(Item(L.T("체크리스트..."), lists.ShowChecklist));
+            list.Add(blocks);
             list.Add(preset);
             list.Add(null);
-            list.Add(Check(L.T("아날로그 시계"), cfg.ShowAnalog, ToggleAnalog));
-            list.Add(blocks);
-            list.Add(Check(L.T("세로 모드"), cfg.Vertical, delegate { cfg.Vertical = !cfg.Vertical; }));
-            list.Add(Item(L.T("배치 설정..."), delegate { style.ShowTab("배치"); }));
-            list.Add(size);
-            list.Add(null);
-            list.Add(Check(L.T("가장자리에 붙기"), cfg.Snap, delegate { SetSnap(!cfg.Snap); }));
             list.Add(Check(L.T("위치 잠금"), cfg.Locked, delegate { cfg.Locked = !cfg.Locked; }));
             list.Add(Check(L.T("항상 위에 표시"), cfg.Topmost, delegate { cfg.Topmost = !cfg.Topmost; }));
-            list.Add(Check(L.T("윈도우 시작 시 자동 실행"), AutoStart.Enabled, delegate { AutoStart.Enabled = !AutoStart.Enabled; }));
             list.Add(null);
             list.Add(Item(L.T("종료"), Exit));
             return list;
