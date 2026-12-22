@@ -14,11 +14,13 @@ namespace ClockWidget
 {
     public class FontItem
     {
-        readonly string name;
+        readonly string name, note;
         readonly FontFamily family;
-        public FontItem(string name, FontFamily family) { this.name = name; this.family = family; }
+        public FontItem(string name, FontFamily family) : this(name, family, "") { }
+        public FontItem(string name, FontFamily family, string note) { this.name = name; this.family = family; this.note = note; }
         public string Name { get { return name; } }
         public FontFamily Family { get { return family; } }
+        public string Note { get { return note; } }    // 목록에서 이름 옆에 흐리게 보이는 설명
         public override string ToString() { return name; }
     }
 
@@ -137,8 +139,10 @@ namespace ClockWidget
                 SelectTag("Language", cfg.Language);
                 SelectTag("DayPlace", cfg.DayPlace);
                 SelectTag("DatePlace", cfg.DatePlace);
+                Find<ComboBox>("Font").SelectedItem = null;
                 foreach (FontItem f in Find<ComboBox>("Font").Items)
                     if (f.Family.Source == Style.Font) { Find<ComboBox>("Font").SelectedItem = f; break; }
+                Find<Button>("FontRemove").IsEnabled = FontFiles.IsCustom(Style.Font);
                 SetSlider("ClockSize", Style.Size, "");
                 SetSlider("Outline", Style.OutlineWidth, "");
                 SetSlider("ShiftX", Style.OffsetX, "");
@@ -286,6 +290,22 @@ namespace ClockWidget
 
         void BuildFonts()
         {
+            FillFonts();
+            ComboBox c = Find<ComboBox>("Font");
+            c.SelectionChanged += delegate
+            {
+                FontItem f = c.SelectedItem as FontItem;
+                if (syncing || f == null) return;
+                Style.Font = f.Family.Source;
+                Apply(layoutChanged);
+            };
+            Find<Button>("FontAdd").Click += delegate { AddFonts(); };
+            Find<Button>("FontRemove").Click += delegate { RemoveFont(); };
+        }
+
+        // 추가한 글꼴을 맨 위에, 그 아래 설치된 글꼴
+        void FillFonts()
+        {
             List<FontItem> items = new List<FontItem>();
             XmlLanguage korean = XmlLanguage.GetLanguage("ko-kr");
             foreach (FontFamily f in Fonts.SystemFontFamilies)
@@ -295,15 +315,55 @@ namespace ClockWidget
                 items.Add(new FontItem(name, f));
             }
             items.Sort(delegate(FontItem a, FontItem b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCulture); });
-            ComboBox c = Find<ComboBox>("Font");
-            c.ItemsSource = items;
-            c.SelectionChanged += delegate
+            items.InsertRange(0, FontFiles.List());
+            Find<ComboBox>("Font").ItemsSource = items;
+        }
+
+        void AddFonts()
+        {
+            Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
+            dlg.Title = L.T("추가할 글꼴 파일 선택");
+            dlg.Filter = L.T("글꼴|*.ttf;*.otf;*.ttc|모든 파일|*.*");
+            dlg.Multiselect = true;
+            if (dlg.ShowDialog(win) != true) return;
+            string first = null;
+            List<string> failed = new List<string>();
+            foreach (string path in dlg.FileNames)
             {
-                FontItem f = c.SelectedItem as FontItem;
-                if (syncing || f == null) return;
-                Style.Font = f.Family.Source;
-                Apply(layoutChanged);
-            };
+                try
+                {
+                    List<string> added = FontFiles.Add(path);
+                    if (first == null) first = added[0];
+                }
+                catch (Exception) { failed.Add(Path.GetFileName(path)); }
+            }
+            if (failed.Count > 0)
+                Program.ShowMessage(L.T("글꼴로 열 수 없는 파일입니다. TTF, OTF 글꼴 파일을 선택해 주세요.") + "\n\n" + string.Join("\n", failed.ToArray()));
+            if (first == null) return;
+            FillFonts();
+            Style.Font = first;     // 지금 고치는 글자에 바로 적용
+            Apply(layoutChanged);
+        }
+
+        void RemoveFont()
+        {
+            string source = Style.Font;
+            if (!FontFiles.IsCustom(source)) return;
+            FontItem item = Find<ComboBox>("Font").SelectedItem as FontItem;
+            string name = item != null ? item.Name : source;
+            if (MessageBox.Show(win, string.Format(L.T("'{0}' 글꼴을 위젯에서 제거할까요?\n이 글꼴을 쓰던 글자는 기본 글꼴로 바뀝니다."), name),
+                L.T("시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (!FontFiles.Remove(source))
+            {
+                Program.ShowMessage(L.T("글꼴 파일을 지우지 못했습니다. 위젯을 다시 시작한 뒤 해 보세요."));
+                return;
+            }
+            // 같은 파일을 쓰던 글자는 모두 기본 글꼴로
+            string file = source.Split('#')[0];
+            foreach (TextStyle s in cfg.Styles.Values)
+                if (s.Font.Split('#')[0] == file) s.Font = "Segoe UI";
+            FillFonts();
+            Apply(layoutChanged);
         }
 
         void OpenTab(string header)

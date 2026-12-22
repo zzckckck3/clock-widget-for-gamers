@@ -33,7 +33,8 @@ namespace ClockWidget
             SetColors(Program.MakeBrush(ColorOf(cfg, kind)), Program.MakeBrush(s.OutlineColor), cfg.ShowOutline ? s.OutlineWidth * ratio : 0);
         }
 
-        public static FontFamily FamilyOf(TextStyle s) { return new FontFamily(s.Font + ", Segoe UI, Malgun Gothic"); }
+        // 추가한 글꼴(./fonts/...)은 설정 폴더를 기준으로 찾음. 파일이 없으면 뒤의 글꼴로 대신함
+        public static FontFamily FamilyOf(TextStyle s) { return FontFiles.Family(s.Font + ", Segoe UI, Malgun Gothic"); }
 
         public static string ColorOf(Settings cfg, string kind)
         {

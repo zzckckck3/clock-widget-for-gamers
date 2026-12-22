@@ -248,6 +248,15 @@ namespace ClockWidget
             { "현재 상태로 덮어쓰기", "Replace with the current layout" },
             { "'{0}' 프리셋을 현재 상태로 덮어쓸까요?", "Replace the preset '{0}' with the current layout?" },
             { "'{0}' 프리셋을 삭제할까요?", "Delete the preset '{0}'?" },
+            { "글꼴 파일 추가...", "Add font file..." },
+            { "추가한 글꼴 제거", "Remove added font" },
+            { "설치하지 않고 이 위젯에서만 씁니다", "Used only by this widget, not installed" },
+            { "추가한 글꼴", "added" },
+            { "추가할 글꼴 파일 선택", "Choose font files to add" },
+            { "글꼴|*.ttf;*.otf;*.ttc|모든 파일|*.*", "Fonts|*.ttf;*.otf;*.ttc|All files|*.*" },
+            { "글꼴로 열 수 없는 파일입니다. TTF, OTF 글꼴 파일을 선택해 주세요.", "These files can't be opened as fonts. Choose TTF or OTF font files." },
+            { "'{0}' 글꼴을 위젯에서 제거할까요?\n이 글꼴을 쓰던 글자는 기본 글꼴로 바뀝니다.", "Remove the font '{0}' from the widget?\nText using it will switch to the default font." },
+            { "글꼴 파일을 지우지 못했습니다. 위젯을 다시 시작한 뒤 해 보세요.", "Couldn't delete the font file. Restart the widget and try again." },
         };
     }
 }

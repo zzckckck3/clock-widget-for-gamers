@@ -9,8 +9,8 @@ using System.Windows.Media;
 
 [assembly: AssemblyTitle("시계 위젯")]
 [assembly: AssemblyProduct("ClockWidget")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.6.2", FrameworkDisplayName = ".NET Framework 4.6.2")]
 
 namespace ClockWidget

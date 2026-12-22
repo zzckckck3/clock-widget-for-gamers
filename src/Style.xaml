@@ -18,8 +18,14 @@
         <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal">
           <TextBlock Text="12:34" FontFamily="{Binding Family}" FontSize="17" Width="70" VerticalAlignment="Center"/>
           <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding Note}" FontSize="12" Foreground="#8A8F99" Margin="8,0,0,0" VerticalAlignment="Center"/>
         </StackPanel></DataTemplate></ComboBox.ItemTemplate>
       </ComboBox></DockPanel>
+    <DockPanel Margin="120,0,0,6">
+      <Button x:Name="FontAdd" Content="글꼴 파일 추가..." Padding="12,3" FontSize="13"/>
+      <Button x:Name="FontRemove" Content="추가한 글꼴 제거" Padding="12,3" FontSize="13" Margin="8,0,0,0"/>
+      <TextBlock Text="설치하지 않고 이 위젯에서만 씁니다" FontSize="12" Foreground="#6B7280" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
     <DockPanel Margin="0,6"><TextBlock Text="굵기" Width="120" VerticalAlignment="Center"/>
       <ComboBox x:Name="Weight" Width="130" HorizontalAlignment="Left">
         <ComboBoxItem Content="가늘게" Tag="Light"/><ComboBoxItem Content="보통" Tag="Normal"/>
