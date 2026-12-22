@@ -4,7 +4,11 @@
 
 윈도우 바탕화면에 띄워 두는 시계 위젯입니다. 설치 없이 `ClockWidget.exe` 파일 하나로 실행됩니다. 작업 표시줄을 차지하지 않고 우하단 트레이에 아이콘으로 떠 있습니다.
 
-![바로가기, 시스템 사용량, 시계를 함께 띄운 ClockWidget](docs/screenshot.png)
+![시계, 체크리스트, 시스템 사용량, 바로가기, 재생 중인 곡](docs/screenshot-1.png)
+
+![같은 배치에 달력을 더한 모습](docs/screenshot-2.png)
+
+![파스텔 색에 날씨와 D-day를 넣은 모습](docs/screenshot-3.png)
 
 ## 주요 기능
 
