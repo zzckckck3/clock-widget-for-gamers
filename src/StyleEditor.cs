@@ -429,6 +429,7 @@ namespace ClockWidget
         public void OpenColor(string target) { Show(); editing = target; OpenTab("색상"); Sync(); }
         public void OpenText(string newKind) { Show(); kind = newKind; OpenTab("글자"); Sync(); }
         public void OpenFeatures() { Show(); OpenTab("기능"); }
+        public void ShowTab(string header) { Show(); OpenTab(header); }
 
         static void AddChoice(ComboBox c, string text, string tag)
         {

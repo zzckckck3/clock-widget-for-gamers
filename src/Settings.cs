@@ -214,8 +214,8 @@ namespace ClockWidget
         public string AlignX = "Center", AlignY = "Center";     // 위젯 안에서 시계가 놓이는 자리
         public double OffsetX = 0, OffsetY = 0;
         public double MinWidth = 0, MinHeight = 0;              // 0이면 내용에 맞춤
-        public bool Freeform;                                   // 자유 배치
-        public string Layout = "";                              // 자유 배치에서 블록 자리 ("Time:10,20;Date:12,90")
+        // 이전 버전의 자유 배치. 지금은 늘 자동 배치 격자를 쓰므로 읽은 뒤 false로 돌림(블록 자리 "Layout" 값은 읽지 않음)
+        public bool Freeform;
 
         public bool ShowTime = true, ShowDate = true, ShowYear = false, ShowWeekday = true, ShowAmPm = true, ShowAlarm = true;
         public bool ShowBack = true, ShowPhoto = true, ShowBorder = true, ShowOutline = true;
@@ -287,6 +287,7 @@ namespace ClockWidget
                 ReadFields(s, d);
                 if (!d.ContainsKey("Language")) s.Language = "ko";    // 언어 설정이 없던 이전 버전은 한국어였음
                 s.KeepOldSystemColumns(d);
+                if (s.Freeform) { s.Freeform = false; s.Dirty = true; }
                 ReadStyles(s, d);
                 ReadShortcuts(s, d);
                 object list;
@@ -383,6 +384,7 @@ namespace ClockWidget
             ReadFields(this, d);
             foreach (KeyValuePair<string, object> k in keep) GetType().GetField(k.Key).SetValue(this, k.Value);
             KeepOldSystemColumns(d);
+            Freeform = false;       // 자유 배치로 저장한 예전 프리셋도 격자로 보임
             if (!d.ContainsKey("GridAreas")) GridAreas = "";     // 격자 이전 프리셋은 붙이기 값으로 다시 만듦
             if (d.ContainsKey("Styles")) ReadStyles(this, d);
             ReadShortcuts(this, d);

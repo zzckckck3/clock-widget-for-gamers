@@ -35,8 +35,6 @@ namespace ClockWidget
         readonly StackPanel clockPanel;
         readonly FrameworkElement amPmHost, timeHost, alarmHost;
         readonly UIElement shortcutGrid, systemGrid;
-        readonly FreePanel freeLayer = new FreePanel();
-        readonly FreeLayout free;
         readonly TranslateTransform clockOffset = new TranslateTransform();
         readonly Thumb edgeRight, edgeBottom;
         readonly SystemView system;
@@ -63,7 +61,6 @@ namespace ClockWidget
         readonly Hotkeys hotkeys = new Hotkeys();
         readonly Updater updater = new Updater();
         readonly FeatureHooks hooks = new FeatureHooks();
-        readonly LayoutPanel layoutPanel;
 
         bool dragging, movingClock, resizing, exiting;
         double offX, offY;
@@ -128,32 +125,9 @@ namespace ClockWidget
             body.Children.Add(gridLayer);
             gridLayer.Margin = new Thickness(-GridGap / 2);
 
-            // 자유 배치용 판. 자동 배치에서는 숨겨 둠
-            freeLayer.Visibility = Visibility.Collapsed;
-            body.Children.Insert(body.Children.IndexOf(gridLayer), freeLayer);
-            free = new FreeLayout(cfg, freeLayer, delegate { return CursorPoint; });
             System.ComponentModel.DependencyPropertyDescriptor vis =
                 System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement));
             foreach (string key in GridSpec.Keys) vis.AddValueChanged(BlockOf(key), delegate { SyncGridHosts(); });
-            free.Add("Time", amPmHost, timeHost);
-            free.Add("Date", dateText);
-            free.Add("Day", dayText);
-            free.Add("Alarm", alarmHost);
-            free.Add("System", (FrameworkElement)systemGrid);
-            free.Add("Shortcuts", (FrameworkElement)shortcutGrid);
-            free.Add("Analog", analog);
-            free.Add("Calendar", calendar.Root);
-            free.Add("DDay", ddayView.Root);
-            free.Add("Checklist", checklist.Root);
-            free.Add("Weather", weather.Root);
-            free.Add("Media", media.Root);
-            free.Moved += delegate { RestoreAnchor(); };
-            // 빈 곳을 없애느라 블록이 당겨진 만큼 창을 옮겨 화면에서는 제자리에 있게 함
-            free.Shifted += delegate(Vector v)
-            {
-                if (cfg.AnchorX == "") window.Left += v.X * cfg.Scale;
-                if (cfg.AnchorY == "") window.Top += v.Y * cfg.Scale;
-            };
 
             scale = new ScaleTransform(cfg.Scale, cfg.Scale);
             root.LayoutTransform = scale;
@@ -173,7 +147,6 @@ namespace ClockWidget
             hooks.WeatherChanged = delegate { weather.Refresh(); };
             style = new StyleEditor(cfg, UpdateColors, UpdatePhoto, UpdateMode, BuildToggles(), system, SetLanguage, hooks);
             presets = new PresetManager(cfg, CaptureState, ApplyPreset);
-            layoutPanel = new LayoutPanel(cfg, delegate(string key) { return free.IsShown(key); }, delegate { UpdateMode(); style.Sync(); }, EndLayoutEdit);
 
             tray = new Forms.NotifyIcon();
             using (Stream s = Program.Resource("app.ico"))
@@ -274,8 +247,7 @@ namespace ClockWidget
             list.Add(Check(L.T("아날로그 시계"), cfg.ShowAnalog, ToggleAnalog));
             list.Add(blocks);
             list.Add(Check(L.T("세로 모드"), cfg.Vertical, delegate { cfg.Vertical = !cfg.Vertical; }));
-            list.Add(Check(L.T("배치 편집"), free.Editing, ToggleLayoutEdit));
-            if (cfg.Freeform) list.Add(Item(L.T("자동 배치로 되돌리기"), ResetLayout));
+            list.Add(Item(L.T("배치 설정..."), delegate { style.ShowTab("배치"); }));
             list.Add(size);
             list.Add(null);
             list.Add(Check(L.T("가장자리에 붙기"), cfg.Snap, delegate { SetSnap(!cfg.Snap); }));
@@ -344,51 +316,10 @@ namespace ClockWidget
             cfg.Dirty = true;
         }
 
-        // ---------- 자유 배치 ----------
-        // 처음 켜면 지금 보이는 배치를 그대로 출발점으로 삼음
-        void ToggleLayoutEdit()
-        {
-            if (!cfg.Freeform)
-            {
-                free.Capture(body);
-                cfg.Freeform = true;
-            }
-            free.SetEditing(!free.Editing, Program.MakeBrush(cfg.TextColor));
-            if (free.Editing) layoutPanel.Open(window); else layoutPanel.Close();
-        }
-
-        void EndLayoutEdit()
-        {
-            if (free.Editing) free.SetEditing(false, null);
-            layoutPanel.Close();
-            cfg.Dirty = true;
-        }
-
-        void ResetLayout()
-        {
-            free.SetEditing(false, null);
-            layoutPanel.Close();
-            cfg.Freeform = false;
-            cfg.Layout = "";
-            UpdateMode();
-            style.Sync();
-        }
-
-        // 블록을 자유 배치 판에 넣거나, 원래 자리(시계 칸, 위젯 가장자리)로 돌려놓음
+        // ---------- 배치 ----------
+        // 시계 칸을 다시 채우고 격자에 블록을 놓음
         void ApplyLayout()
         {
-            if (cfg.Freeform)
-            {
-                free.Attach(Program.MakeBrush(cfg.TextColor));
-                freeLayer.Visibility = Visibility.Visible;
-                gridLayer.Visibility = Visibility.Collapsed;
-                clockPanel.Visibility = Visibility.Collapsed;
-                return;
-            }
-            free.Release();
-            freeLayer.Visibility = Visibility.Collapsed;
-            gridLayer.Visibility = Visibility.Visible;
-            clockPanel.Visibility = Visibility.Visible;
             clockPanel.Children.Clear();
             foreach (UIElement e in new UIElement[] { analog, amPmHost, timeHost, alarmHost }) clockPanel.Children.Add(e);
             ApplyGrid();
@@ -670,7 +601,7 @@ namespace ClockWidget
             alarmText.Opacity = cfg.Styles["Alarm"].Color == "" ? 0.85 : 1;
             Shift(timeText, "Time"); Shift(ampmText, "Time"); Shift(dateText, "Date"); Shift(dayText, "Day");
             Shift(alarmText, "Alarm"); Shift(analog, "Analog");
-            analog.Margin = cfg.Freeform ? new Thickness(0) : new Thickness(0, 0, 0, 8);
+            analog.Margin = new Thickness(0, 0, 0, 8);
             analog.Refresh();
             RenderInfo();
         }
@@ -684,12 +615,6 @@ namespace ClockWidget
         // 날짜와 요일을 놓는 순서와 방향
         void ArrangeDate()
         {
-            if (cfg.Freeform)
-            {
-                // 날짜와 요일은 각자 블록이 됨
-                dateText.Margin = dayText.Margin = new Thickness(0);
-                return;
-            }
             string place = cfg.DayPlace;
             bool before = place == "Left" || place == "Above";
             bool stacked = cfg.Vertical || place == "Above" || place == "Below";
@@ -756,7 +681,6 @@ namespace ClockWidget
             shortcuts.Render();
             shortcuts.RefreshEditor();
             alarms.RefreshEditor();
-            layoutPanel.Refresh();
             RestoreAnchor();
         }
 
@@ -820,7 +744,7 @@ namespace ClockWidget
         // 붙어 있던 가장자리를 유지하고, 화면 밖으로 나가지 않게 함
         void RestoreAnchor()
         {
-            if (dragging || resizing || free.Moving || !window.IsVisible) return;
+            if (dragging || resizing || !window.IsVisible) return;
             double w = window.ActualWidth, h = window.ActualHeight, x = window.Left, y = window.Top;
             Rect a = WorkArea(new Point(x + w / 2, y + h / 2));
             if (cfg.AnchorX == "L") x = a.Left; else if (cfg.AnchorX == "R") x = a.Right - w;
@@ -1029,7 +953,7 @@ namespace ClockWidget
             media.Active = visible && cfg.ShowMedia;
             if (now >= nextFullCheck) { nextFullCheck = now.AddSeconds(1); CheckFullscreen(); }
             if (cfg.CheckUpdates && now >= updater.NextCheck) updater.Check(window.Dispatcher, delegate(string f) { OnUpdate(f, true); });
-            if (cfg.Dirty && !dragging && !resizing && !free.Moving) Save();
+            if (cfg.Dirty && !dragging && !resizing) Save();
         }
     }
 }
