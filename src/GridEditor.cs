@@ -149,7 +149,7 @@ namespace ClockWidget
             canvas.LostMouseCapture += delegate { dragging = false; ShowSelection(false); };
             p.Children.Add(canvas);
 
-            p.Children.Add(Note(L.T("격자를 끌어 칸을 고른 뒤(여러 칸을 고르면 합쳐짐) 넣을 블록을 고르세요. 놓인 블록을 누르면 바꾸기, 정렬, 지우기를 할 수 있습니다.")));
+            p.Children.Add(Note(L.T("칸을 누르거나 여러 칸을 끌어서 고르면 메뉴가 열립니다. 블록 넣기·옮기기, 정렬, 테두리·배경, 비우기를 할 수 있습니다. 여러 칸을 고르면 한 영역으로 합쳐집니다.")));
             p.Children.Add(Note(L.T("켜져 있는데 자리가 없는 블록은 빈 칸에 저절로 들어갑니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.")));
             Refresh();
         }
@@ -234,7 +234,7 @@ namespace ClockWidget
                     g.Children.Add(ring);
                 }
                 b.Child = g;
-                b.ToolTip = GridSpec.NameOf(a.Key) + " · " + AlignName(a.Align) + (a.Box ? " · " + L.T("박스") : "");
+                b.ToolTip = GridSpec.NameOf(a.Key) + " · " + AlignName(a.Align) + (a.Box ? " · " + L.T("테두리") : "");
                 Place(b, a.Row, a.Col);
             }
             selection = new Rectangle();
@@ -266,13 +266,27 @@ namespace ClockWidget
             c = Math.Max(0, Math.Min(spec.Cols - 1, (int)Math.Floor(pt.X / (Cell + Gap))));
         }
 
+        // 고른 칸. 누르거나 끈 범위가 한 영역 안에만 있으면 그 영역 전체를 고름
+        public void Selected(int r1, int c1, int r2, int c2, out int r, out int c, out int rs, out int cs)
+        {
+            GridArea a = spec.At(r1, c1);
+            if (a != null && a == spec.At(r2, c2))
+            {
+                r = a.Row; c = a.Col; rs = a.RowSpan; cs = a.ColSpan;
+                return;
+            }
+            r = Math.Min(r1, r2); c = Math.Min(c1, c2);
+            rs = Math.Abs(r2 - r1) + 1; cs = Math.Abs(c2 - c1) + 1;
+        }
+
         void ShowSelection(bool show)
         {
             if (selection == null) return;
             if (!show) { selection.Visibility = Visibility.Collapsed; return; }
-            int r = Math.Min(startR, endR), c = Math.Min(startC, endC);
-            selection.Width = Span(Math.Abs(endC - startC) + 1);
-            selection.Height = Span(Math.Abs(endR - startR) + 1);
+            int r, c, rs, cs;
+            Selected(startR, startC, endR, endC, out r, out c, out rs, out cs);
+            selection.Width = Span(cs);
+            selection.Height = Span(rs);
             Canvas.SetLeft(selection, Pos(c));
             Canvas.SetTop(selection, Pos(r));
             selection.Visibility = Visibility.Visible;
@@ -302,12 +316,11 @@ namespace ClockWidget
         {
             if (!dragging) return;
             dragging = false;
-            int r = Math.Min(startR, endR), c = Math.Min(startC, endC);
-            int rs = Math.Abs(endR - startR) + 1, cs = Math.Abs(endC - startC) + 1;
+            int r, c, rs, cs;
+            Selected(startR, startC, endR, endC, out r, out c, out rs, out cs);
             canvas.ReleaseMouseCapture();   // LostMouseCapture가 선택 표시를 지우므로 다시 보여 줌
             ShowSelection(true);
-            GridArea hit = rs == 1 && cs == 1 ? spec.At(r, c) : null;
-            ContextMenu menu = hit != null ? AreaMenu(hit) : PickMenu(r, c, rs, cs);
+            ContextMenu menu = Menu(r, c, rs, cs);
             menu.PlacementTarget = canvas;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
             menu.Closed += delegate { ShowSelection(false); };
@@ -315,50 +328,37 @@ namespace ClockWidget
             e.Handled = true;
         }
 
-        // 빈 칸(또는 끌어서 고른 영역)에 넣을 블록 고르기
-        public ContextMenu PickMenu(int r, int c, int rs, int cs)
+        // 고른 칸의 메뉴. 누르든 끌든 같은 메뉴:
+        // 넣을 블록 목록, 그리고 고른 칸이 놓인 영역 하나와 꼭 맞으면 정렬·테두리·배경·비우기
+        public ContextMenu Menu(int r, int c, int rs, int cs)
         {
+            GridArea area = null;
+            foreach (GridArea x in spec.Areas)
+                if (x.Row == r && x.Col == c && x.RowSpan == rs && x.ColSpan == cs) { area = x; break; }
+
             ContextMenu m = new ContextMenu();
-            MenuItem title = new MenuItem();
-            title.Header = L.T("여기에 놓을 블록");
-            title.IsEnabled = false;
-            m.Items.Add(title);
-            m.Items.Add(new Separator());
+            m.Items.Add(Title(L.T("여기에 놓을 블록")));
             foreach (string k in GridSpec.Keys)
             {
                 string key = k;
-                MenuItem i = BlockItem(key);
+                MenuItem i = new MenuItem();
+                i.Header = GridSpec.NameOf(key) + (GridSpec.Shown(cfg, key) ? "" : " " + L.T("(꺼짐)"));
                 i.IsChecked = spec.Find(key) != null;
-                i.Click += delegate { spec.Set(key, r, c, rs, cs); Changed(); };
+                if (area != null && area.Key == key) i.FontWeight = FontWeights.SemiBold;   // 지금 이 자리에 있는 블록
+                i.Click += delegate
+                {
+                    if (area == null) spec.Set(key, r, c, rs, cs);
+                    else if (area.Key != key) Replace(area, key);
+                    else return;
+                    Changed();
+                };
                 m.Items.Add(i);
             }
-            return m;
-        }
+            if (area == null) return m;
 
-        MenuItem BlockItem(string key)
-        {
-            MenuItem i = new MenuItem();
-            i.Header = GridSpec.NameOf(key) + (GridSpec.Shown(cfg, key) ? "" : " " + L.T("(꺼짐)"));
-            return i;
-        }
-
-        // 놓인 블록: 바꾸기, 정렬, 지우기
-        public ContextMenu AreaMenu(GridArea a)
-        {
-            ContextMenu m = new ContextMenu();
-            MenuItem replace = new MenuItem();
-            replace.Header = L.T("다른 블록으로 바꾸기");
-            foreach (string k in GridSpec.Keys)
-            {
-                if (k == a.Key) continue;
-                string key = k;
-                MenuItem i = BlockItem(key);
-                i.IsChecked = spec.Find(key) != null;
-                i.Click += delegate { Replace(a, key); Changed(); };
-                replace.Items.Add(i);
-            }
-            m.Items.Add(replace);
+            GridArea a = area;
             m.Items.Add(new Separator());
+            m.Items.Add(Title(L.T("정렬")));
             foreach (string al in new string[] { "Left", "Center", "Right" })
             {
                 string align = al;
@@ -370,16 +370,24 @@ namespace ClockWidget
             }
             m.Items.Add(new Separator());
             MenuItem box = new MenuItem();
-            box.Header = L.T("박스...");
+            box.Header = L.T("테두리·배경...");
             box.IsChecked = a.Box;
             string boxKey = a.Key;
             box.Click += delegate { OpenBox(boxKey); };
             m.Items.Add(box);
             MenuItem clear = new MenuItem();
-            clear.Header = L.T("지우기");
+            clear.Header = L.T("비우기");
             clear.Click += delegate { spec.Areas.Remove(a); Changed(); };
             m.Items.Add(clear);
             return m;
+        }
+
+        static MenuItem Title(string text)
+        {
+            MenuItem t = new MenuItem();
+            t.Header = text;
+            t.IsEnabled = false;
+            return t;
         }
 
         // 영역은 그대로 두고 안에 든 블록만 바꿈
@@ -390,9 +398,16 @@ namespace ClockWidget
             spec.Set(key, a.Row, a.Col, a.RowSpan, a.ColSpan);
             spec.Find(key).CopyStyle(style);
         }
-    
 
-        // ---------- 박스 ----------
+        // 한국어는 같은데 영어가 다른 문구: 열쇠를 "한국어|구분" 꼴로 쓰고 한국어로 보일 때는 구분을 뗌
+        static string Tx(string key)
+        {
+            string s = L.T(key);
+            int bar = s.IndexOf('|');
+            return bar < 0 ? s : s.Substring(0, bar);
+        }
+
+        // ---------- 테두리·배경 ----------
         static readonly string[] BoxSwatches =
         {
             "#000000", "#3A3F4B", "#6B7280", "#FFFFFF", "#FFD6E0", "#FFDFC8", "#FFF4BD", "#DDF2C4", "#CBE7FB", "#DDD3F7", "#F0D3F2"
@@ -411,7 +426,7 @@ namespace ClockWidget
 
             Window w = new Window();
             boxWin = w;
-            w.Title = L.T("박스") + " - " + GridSpec.NameOf(key);
+            w.Title = L.T("테두리·배경") + " - " + GridSpec.NameOf(key);
             w.Owner = Window.GetWindow(canvas);
             w.WindowStartupLocation = w.Owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
             w.SizeToContent = SizeToContent.WidthAndHeight;
@@ -439,18 +454,18 @@ namespace ClockWidget
             };
 
             CheckBox use = new CheckBox();
-            use.Content = L.T("박스 사용");
+            use.Content = L.T("테두리·배경 사용");
             use.FontWeight = FontWeights.SemiBold;
             use.IsChecked = first.Box;
             use.Margin = new Thickness(0, 0, 0, 10);
             use.Click += delegate { edit(delegate(GridArea a) { a.Box = use.IsChecked == true; }); };
             p.Children.Add(use);
 
-            p.Children.Add(ColorRow(L.T("박스 색"), first.BoxColor, delegate(string hex) { edit(delegate(GridArea a) { a.BoxColor = hex; }); }));
-            p.Children.Add(SliderRow(L.T("박스 투명도"), 0, 100, 1, 100 - first.BoxOpacity, "%",
+            p.Children.Add(ColorRow(L.T("배경 색"), first.BoxColor, delegate(string hex) { edit(delegate(GridArea a) { a.BoxColor = hex; }); }));
+            p.Children.Add(SliderRow(L.T("배경 투명도"), 0, 100, 1, 100 - first.BoxOpacity, "%",
                 delegate(double v) { edit(delegate(GridArea a) { a.BoxOpacity = 100 - (int)Math.Round(v); }); }));
             p.Children.Add(ColorRow(L.T("테두리 색"), first.BorderColor, delegate(string hex) { edit(delegate(GridArea a) { a.BorderColor = hex; }); }));
-            p.Children.Add(SliderRow(L.T("박스 테두리 투명도"), 0, 100, 1, 100 - first.BorderOpacity, "%",
+            p.Children.Add(SliderRow(Tx("테두리 투명도|테두리·배경"), 0, 100, 1, 100 - first.BorderOpacity, "%",
                 delegate(double v) { edit(delegate(GridArea a) { a.BorderOpacity = 100 - (int)Math.Round(v); }); }));
             p.Children.Add(SliderRow(L.T("테두리 두께"), 0, 6, 0.5, first.BorderWidth, "px",
                 delegate(double v) { edit(delegate(GridArea a) { a.BorderWidth = v; }); }));
