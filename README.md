@@ -54,7 +54,7 @@ Everything is in **Settings**. The right-click menu (on the clock or the tray ic
 |---|---|
 | Show / hide | Left-click the tray icon, or the hotkey (`Ctrl+Alt+C` by default) |
 | Move | Drag the clock |
-| Resize | Drag the grip in the bottom-right corner or use the mouse wheel; Settings → Size |
+| Resize | Drag the grip in the bottom-right corner or use the mouse wheel; Settings → Size & position |
 | Arrange blocks | Settings → Layout: click a cell or drag over several cells, then pick a block, alignment, border & background, or clear. "Clear layout" empties the grid; spacing between blocks and shortcuts is set below the grid |
 | Turn blocks on/off | Right-click → Show, or Settings → On/Off |
 | Add a shortcut | Click the `+` tile, or drop an icon or browser link onto the clock |
