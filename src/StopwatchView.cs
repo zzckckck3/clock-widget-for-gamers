@@ -122,8 +122,9 @@ namespace ClockWidget
         public void Apply()
         {
             bool v = cfg.Vertical;
-            main.Apply(cfg, "Watch", v ? 0.7 : 1, false);
-            cents.Apply(cfg, "Watch", v ? 0.35 : 0.5, false);
+            double mainRatio = v ? 0.7 : 1, centsRatio = v ? 0.35 : 0.5;
+            main.Apply(cfg, "Watch", mainRatio, false);
+            cents.Apply(cfg, "Watch", centsRatio, false);
             cents.Opacity = 0.7;
             color = Program.MakeBrush(OutlinedText.ColorOf(cfg, "Watch"));
             double size = Math.Max(22, Math.Round(cfg.Styles["Watch"].Size * (v ? 0.6 : 0.8)));
@@ -137,6 +138,27 @@ namespace ClockWidget
             }
             primary.Background = Faint(color, 0.22);
             RenderLaps();
+            FixWidth(mainRatio, centsRatio, size);
+        }
+
+        // 상태(대기·실행·구간 기록)마다 창 너비가 바뀌지 않도록, 가장 넓은 내용에 맞춘 너비를 미리 잡아 둠.
+        // 숫자는 모두 같은 폭으로 그리므로 59:59.99, 구간 99까지는 너비가 그대로임
+        void FixWidth(double mainRatio, double centsRatio, double buttonSize)
+        {
+            double digitsW = TextWidth("00:00", mainRatio) + TextWidth(".00", centsRatio) + 1;   // 1 = 1/100초 왼쪽 여백
+            double lapW = TextWidth(string.Format(L.T("구간 {0}"), 10), 0.4) + 12 + TextWidth("00:00.00", 0.4);
+            if (!cfg.Vertical) lapW += 12 + TextWidth("00:00.00", 0.4);
+            double buttonsW = 3 * (buttonSize + 8);
+            panel.MinWidth = Math.Ceiling(Math.Max(digitsW, Math.Max(lapW, buttonsW)));
+        }
+
+        double TextWidth(string text, double ratio)
+        {
+            OutlinedText t = new OutlinedText();
+            t.Apply(cfg, "Watch", ratio, false);
+            t.Text = text;
+            t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return t.DesiredSize.Width;
         }
 
         // 1/100초가 숫자 아래쪽에 붙게 맞춤
