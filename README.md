@@ -35,7 +35,7 @@ A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with
 
 ## Getting started
 
-1. Download `ClockWidget.exe` from [Releases](https://github.com/zzckckck3/clockWidgetForWin/releases) and save it in a folder where it will stay.
+1. Download `ClockWidget.exe` from [Releases](https://github.com/zzckckck3/clock-widget-for-gamers/releases) and save it in a folder where it will stay.
 2. Double-click the file.
 
 The program is not code-signed, so Windows SmartScreen may show a warning. Click "More info" and then "Run anyway". Work PCs may block it depending on security policy. To build it yourself, see [Building](#building).

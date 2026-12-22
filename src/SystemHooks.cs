@@ -145,7 +145,7 @@ namespace ClockWidget
     // GitHub의 최신 릴리스를 확인. 보내는 정보는 일반 이름("ClockWidget")뿐
     class Updater
     {
-        public const string Repo = "zzckckck3/clockWidgetForWin";
+        public const string Repo = "zzckckck3/clock-widget-for-gamers";
         public const string Page = "https://github.com/" + Repo + "/releases/latest";
 
         public string NewVersion = "";      // 확인한 새 버전("2.3.0"), 없으면 ""
