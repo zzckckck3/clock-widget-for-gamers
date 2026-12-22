@@ -42,6 +42,7 @@ namespace ClockWidget
         readonly SystemView system;
         readonly FrameworkElement watchPanel;
         readonly StopwatchView stopwatch;
+        readonly StopwatchWindow watchWindow;
         readonly Thumb grip;
         readonly DispatcherTimer timer = new DispatcherTimer();
         readonly Forms.NotifyIcon tray;
@@ -93,6 +94,14 @@ namespace ClockWidget
             Find<Grid>("AlarmHost").Children.Add(alarmText);
             watchPanel = Find<FrameworkElement>("WatchPanel");
             stopwatch = new StopwatchView(cfg, (StackPanel)watchPanel, UpdateTimerSpeed);
+            // 스톱워치는 시계와 따로 뜨는 작은 창에 둠(구간 기록이 늘어나도 위젯 모양이 그대로)
+            ((Panel)watchPanel.Parent).Children.Remove(watchPanel);
+            watchPanel.Margin = new Thickness(0);
+            watchWindow = new StopwatchWindow(cfg, window, watchPanel, delegate
+            {
+                cfg.ShowStopwatch = false; cfg.Dirty = true; UpdateWatchVisible(); style.Sync();
+            });
+            window.IsVisibleChanged += delegate { UpdateWatchVisible(); };
             grip = Find<Thumb>("Grip");
             amPmHost = Find<FrameworkElement>("AmPmHost");
             timeHost = Find<FrameworkElement>("TimeHost");
@@ -120,7 +129,6 @@ namespace ClockWidget
             free.Add("Date", dateText);
             free.Add("Day", dayText);
             free.Add("Alarm", alarmHost);
-            free.Add("Watch", watchPanel);
             free.Add("System", (FrameworkElement)systemGrid);
             free.Add("Shortcuts", (FrameworkElement)shortcutGrid);
             free.Add("Analog", analog);
@@ -155,7 +163,7 @@ namespace ClockWidget
             hooks.WeatherChanged = delegate { weather.Refresh(); };
             style = new StyleEditor(cfg, UpdateColors, UpdatePhoto, UpdateMode, BuildToggles(), system, SetLanguage, hooks);
             presets = new PresetManager(cfg, CaptureState, ApplyPreset);
-            layoutPanel = new LayoutPanel(cfg, free.IsShown, delegate { UpdateMode(); style.Sync(); }, EndLayoutEdit);
+            layoutPanel = new LayoutPanel(cfg, delegate(string key) { return free.IsShown(key); }, delegate { UpdateMode(); style.Sync(); }, EndLayoutEdit);
 
             tray = new Forms.NotifyIcon();
             using (Stream s = Program.Resource("app.ico"))
@@ -370,7 +378,7 @@ namespace ClockWidget
             freeLayer.Visibility = Visibility.Collapsed;
             clockPanel.Visibility = Visibility.Visible;
             clockPanel.Children.Clear();
-            foreach (UIElement e in new UIElement[] { analog, amPmHost, timeHost, alarmHost, watchPanel }) clockPanel.Children.Add(e);
+            foreach (UIElement e in new UIElement[] { analog, amPmHost, timeHost, alarmHost }) clockPanel.Children.Add(e);
             if (VisualTreeHelper.GetParent(shortcutGrid) == null) body.Children.Insert(0, shortcutGrid);
             if (VisualTreeHelper.GetParent(systemGrid) == null) body.Children.Insert(1, systemGrid);
             infoPanel.Children.Clear();
@@ -569,6 +577,7 @@ namespace ClockWidget
         public void Dispose()
         {
             timer.Stop();
+            watchWindow.Close();
             alarms.StopSound();
             tray.Visible = false;
             tray.Dispose();
@@ -603,7 +612,7 @@ namespace ClockWidget
             stopwatch.AlignCents();
             alarmText.Opacity = cfg.Styles["Alarm"].Color == "" ? 0.85 : 1;
             Shift(timeText, "Time"); Shift(ampmText, "Time"); Shift(dateText, "Date"); Shift(dayText, "Day");
-            Shift(alarmText, "Alarm"); Shift(watchPanel, "Watch"); Shift(analog, "Analog");
+            Shift(alarmText, "Alarm"); Shift(analog, "Analog");
             analog.Margin = cfg.Freeform ? new Thickness(0) : new Thickness(0, 0, 0, 8);
             analog.Refresh();
             RenderInfo();
@@ -657,6 +666,7 @@ namespace ClockWidget
             edgeLayer.BorderBrush = Program.MakeBrush(cfg.BorderColor);
             edgeLayer.Opacity = 1 - cfg.BorderTransparency / 100;
             body.Margin = cfg.Vertical ? new Thickness(18 + t, 12 + t, 18 + t, 16 + t) : new Thickness(28 + t, 14 + t, 28 + t, 18 + t);
+            watchWindow.Style();
         }
 
         CornerRadius Corners(double r)
@@ -877,7 +887,9 @@ namespace ClockWidget
         // ---------- 스톱워치 ----------
         void UpdateWatchVisible()
         {
-            watchPanel.Visibility = cfg.ShowStopwatch ? Visibility.Visible : Visibility.Collapsed;
+            watchPanel.Visibility = Visibility.Visible;
+            watchWindow.Style();
+            watchWindow.Sync(window.IsVisible);
             UpdateTimerSpeed();
         }
 

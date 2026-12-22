@@ -393,6 +393,7 @@ namespace ClockWidget
             { "재생 중인 곡 글자 크기", "Now playing text size" },
             { "눌러서 시작/정지", "Click to start/stop" },
             { "구간 {0}", "Lap {0}" },
+            { "스톱워치 숨기기", "Hide stopwatch" },
         };
     }
 }

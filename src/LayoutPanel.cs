@@ -40,7 +40,6 @@ namespace ClockWidget
             Text("Day", "요일");
             Add("Analog", "아날로그 시계 지름", 40, 400, 1, "", delegate { return cfg.Styles["Analog"].Size; }, delegate(double v) { cfg.Styles["Analog"].Size = v; });
             Text("Alarm", "다음 알람");
-            Text("Watch", "스톱워치");
             Text("System", "시스템 사용량");
             Add("System", "시스템 한 줄 개수", 1, 5, 1, "개", delegate { return cfg.SystemColumns; }, delegate(double v) { cfg.SystemColumns = (int)v; });
             Add("Shortcuts", "바로가기 아이콘 크기", 16, 96, 1, "", delegate { return cfg.ShortcutSize; }, delegate(double v) { cfg.ShortcutSize = v; });

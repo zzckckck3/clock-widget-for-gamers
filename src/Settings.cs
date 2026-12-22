@@ -118,6 +118,9 @@ namespace ClockWidget
         public double Left = 60, Top = 60, Scale = 1;
         public string AnchorX = "", AnchorY = "";
         public bool Topmost, Use24 = true, Seconds = true, ShowStopwatch;
+        // 스톱워치 창 자리(따로 띄움)
+        public double WatchLeft, WatchTop;
+        public bool WatchPlaced;
         public string TextColor = "#FFFFFF", BackColor = "#141A24";
         public double Transparency = 30;    // 바탕 전체(색+사진) 투명도 0~100
         public string Photo = "";
