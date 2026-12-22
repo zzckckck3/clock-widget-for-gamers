@@ -25,6 +25,10 @@ namespace ClockWidget
         readonly UniformGrid grid;
         readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>();
         readonly HashSet<string> loading = new HashSet<string>();
+        // 아이콘을 못 읽은 열쇠: 다시 해 볼 시각과 실패 횟수. 실패할수록 2분, 4분 … 최대 30분 뒤에 다시
+        class Failure { public DateTime Retry; public int Count; }
+        readonly Dictionary<string, Failure> failed = new Dictionary<string, Failure>();
+        readonly System.Windows.Threading.DispatcherTimer retryTimer;
         Window editor;
         bool syncing;
 
@@ -35,6 +39,32 @@ namespace ClockWidget
             grid = (UniformGrid)clock.FindName("ShortcutGrid");
             clock.AllowDrop = true;
             HookDrop(clock);
+            retryTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, clock.Dispatcher);
+            retryTimer.Interval = TimeSpan.FromMinutes(1);
+            retryTimer.Tick += delegate { RetryIcons(); };
+        }
+
+        // 1분마다: 지운 바로가기의 실패 기록은 버리고, 때가 된 것만 다시 읽음
+        void RetryIcons()
+        {
+            HashSet<string> current = new HashSet<string>();
+            foreach (Shortcut s in cfg.Shortcuts) current.Add(IconKey(s));
+            foreach (string key in new List<string>(failed.Keys)) if (!current.Contains(key)) failed.Remove(key);
+            if (failed.Count == 0) { retryTimer.Stop(); return; }
+            LoadIcons();
+        }
+
+        public static TimeSpan RetryDelay(int failures)
+        {
+            double minutes = 2 * Math.Pow(2, Math.Max(0, Math.Min(failures, 10) - 1));
+            return TimeSpan.FromMinutes(Math.Min(30, minutes));
+        }
+
+        // 못 읽은 아이콘 중 다시 해 볼 때가 된 것인지
+        bool Waiting(string key, DateTime now)
+        {
+            Failure f;
+            return failed.TryGetValue(key, out f) && now < f.Retry;
         }
 
         // ---------- 대상 ----------
@@ -394,12 +424,15 @@ namespace ClockWidget
         // 연결이 끊긴 네트워크 경로에서도 시계가 멈추지 않게 따로 읽음
         void LoadIcons()
         {
+            DateTime now = DateTime.Now;
             foreach (Shortcut s in cfg.Shortcuts)
             {
                 Shortcut item = s;
                 string key = IconKey(s), target = Resolve(s.Target);
                 string custom = s.Icon != "" ? Path.Combine(Settings.Folder, s.Icon) : null;
-                if (icons.ContainsKey(key) || (custom == null && !SiteIcon.IsWeb(target) && IsUrl(target)) || !loading.Add(key)) continue;
+                ImageSource have;
+                if (icons.TryGetValue(key, out have) && (have != null || Waiting(key, now))) continue;
+                if ((custom == null && !SiteIcon.IsWeb(target) && IsUrl(target)) || !loading.Add(key)) continue;
                 Thread t = new Thread(delegate()
                 {
                     ImageSource found = null;
@@ -415,6 +448,15 @@ namespace ClockWidget
                     {
                         icons[key] = found;
                         loading.Remove(key);
+                        if (found != null || site != null) failed.Remove(key);
+                        else
+                        {
+                            Failure f;
+                            if (!failed.TryGetValue(key, out f)) { f = new Failure(); failed[key] = f; }
+                            f.Count++;
+                            f.Retry = DateTime.Now + RetryDelay(f.Count);
+                            if (!retryTimer.IsEnabled) retryTimer.Start();
+                        }
                         if (site != null) KeepSiteIcon(item, site);
                         if (found != null) { Render(); RefreshEditor(); }
                     }));

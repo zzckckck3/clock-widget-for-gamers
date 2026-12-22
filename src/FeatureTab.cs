@@ -190,7 +190,7 @@ namespace ClockWidget
             p.Children.Add(Row("할 일 채우는 순서", Choice(new string[][] { new string[] { "Row", "가로로 먼저" }, new string[] { "Column", "세로로 먼저" } },
                 delegate { return cfg.ChecklistFill; }, delegate(string v) { cfg.ChecklistFill = v; }, 110)));
             p.Children.Add(Row("곡 제목 칸 너비", Choice(new string[][] {
-                new string[] { "10", "좁게" }, new string[] { "14", "보통" }, new string[] { "20", "넓게" }, new string[] { "28", "아주 넓게" } },
+                new string[] { "10", "좁게" }, new string[] { "14", "보통 너비" }, new string[] { "20", "넓게" }, new string[] { "28", "아주 넓게" } },
                 delegate { return cfg.MediaWidth.ToString(); }, delegate(string v) { cfg.MediaWidth = int.Parse(v); }, 110)));
             StackPanel kinds = Across();
             foreach (string[] k in new string[][] {

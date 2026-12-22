@@ -6,6 +6,9 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace ClockWidget
 {
@@ -21,18 +24,47 @@ namespace ClockWidget
         SoundPlayer player;
         DateTime ringStart;
 
+        Alarm editing;      // 편집 창에서 고치고 있는 알람(없으면 새 알람)
+
         public event Action Changed;
+
+        // 이보다 늦게 알아챈 알람(절전·최대 절전에서 깨어났을 때 등)은 울리지 않고 넘김
+        public static readonly TimeSpan Grace = TimeSpan.FromMinutes(10);
+
+        // 0: 아직 아님, 1: 울림, 2: 너무 늦어 조용히 넘김
+        public static int Decide(long due, DateTime now)
+        {
+            if (due > now.Ticks) return 0;
+            return now.Ticks - due <= Grace.Ticks ? 1 : 2;
+        }
+
+        // 울렸거나 넘긴 알람: 한 번만 울리는 알람은 끄고, 반복 알람은 다음 시각으로
+        static void Advance(Alarm a, DateTime now)
+        {
+            if (a.Days == 0) a.Enabled = false; else a.Due = a.NextDue(now).Ticks;
+        }
 
         public AlarmManager(Settings cfg)
         {
             this.cfg = cfg;
-            // 꺼져 있던 동안 지나간 알람 정리
+            // 꺼져 있던 동안 지나간 알람 정리. 조금(Grace 이내) 지난 알람은 첫 Check에서 울림
             DateTime now = DateTime.Now;
             foreach (Alarm a in cfg.Alarms)
+                if (a.Enabled && Decide(a.Due, now) == 2) Advance(a, now);
+        }
+
+        // 시간대나 시계를 바꿨을 때 켜진 알람의 다음 시각을 지금 기준으로 다시 계산
+        public void TimeChanged()
+        {
+            DateTime now = DateTime.Now;
+            bool changed = false;
+            foreach (Alarm a in cfg.Alarms)
             {
-                if (!a.Enabled || a.Due > now.Ticks) continue;
-                if (a.Days == 0) a.Enabled = false; else a.Due = a.NextDue(now).Ticks;
+                if (!a.Enabled) continue;
+                long due = a.NextDue(now).Ticks;
+                if (due != a.Due) { a.Due = due; changed = true; }
             }
+            if (changed) { OnChanged(); RefreshEditor(); }
         }
 
         void OnChanged()
@@ -58,18 +90,21 @@ namespace ClockWidget
             bool changed = false;
             foreach (Alarm a in cfg.Alarms.ToArray())
             {
-                if (!a.Enabled || a.Due > now.Ticks) continue;
+                if (!a.Enabled) continue;
+                int what = Decide(a.Due, now);
+                if (what == 0) continue;
                 DateTime due = new DateTime(a.Due);
-                if (a.Days == 0) a.Enabled = false; else a.Due = a.NextDue(now).Ticks;
+                Advance(a, now);
                 changed = true;
-                Ring(due, a.Label);
+                if (what == 1) Ring(due, a.Label);
             }
             foreach (Snooze s in snoozes.ToArray())
             {
-                if (s.Due > now) continue;
+                int what = Decide(s.Due.Ticks, now);
+                if (what == 0) continue;
                 snoozes.Remove(s);
                 changed = true;
-                Ring(s.Due, s.Label);
+                if (what == 1) Ring(s.Due, s.Label);
             }
             if (changed) { OnChanged(); RefreshEditor(); }
             if (player != null && (now - ringStart).TotalMinutes >= 5) StopSound();
@@ -102,8 +137,28 @@ namespace ClockWidget
                 ring.Close();
             };
             ring.Closed += delegate { StopSound(); ring = null; };
+            // 전체 화면 게임이 앞에 있으면 창만 띄우고 포커스는 가져오지 않음
+            bool game = GameInFront(ring);
+            ring.ShowActivated = !game;
             ring.Show();
-            ring.Activate();
+            if (!game) ring.Activate();
+        }
+
+        // 시계 창(없으면 알람 창 자리) 기준으로 앞쪽 창이 모니터를 꽉 채우는지
+        static bool GameInFront(Window ring)
+        {
+            try
+            {
+                Window main = Application.Current != null ? Application.Current.MainWindow : null;
+                if (main != null && main != ring)
+                {
+                    IntPtr own = new WindowInteropHelper(main).Handle;
+                    if (own != IntPtr.Zero && Fullscreen.Covers(own)) return true;
+                }
+                IntPtr self = new WindowInteropHelper(ring).EnsureHandle();
+                return self != IntPtr.Zero && Fullscreen.Covers(self);
+            }
+            catch (Exception) { return false; }
         }
 
         public void StopSound()
@@ -162,24 +217,25 @@ namespace ClockWidget
                 b.Content = L.Day(d, false); b.Tag = d; b.Width = 40; b.Height = 32; b.Margin = new Thickness(0, 0, 6, 0);
                 days.Children.Add(b);
             }
+            editing = null;
             ((Button)editor.FindName("Add")).Click += delegate
             {
-                Alarm a = new Alarm();
+                bool isNew = editing == null || !cfg.Alarms.Contains(editing);
+                Alarm a = isNew ? new Alarm() : editing;
                 a.Hour = hour.SelectedIndex;
                 a.Minute = minute.SelectedIndex;
                 a.Label = label.Text.Trim();
+                a.Days = 0;
                 foreach (ToggleButton b in days.Children)
-                {
                     if (b.IsChecked == true) a.Days |= 1 << (int)b.Tag;
-                    b.IsChecked = false;
-                }
-                a.Due = a.NextDue(DateTime.Now).Ticks;
-                cfg.Alarms.Add(a);
-                label.Text = "";
+                if (isNew || a.Enabled) a.Due = a.NextDue(DateTime.Now).Ticks;
+                if (isNew) cfg.Alarms.Add(a);
+                EndEdit();
                 OnChanged();
                 RefreshEditor();
             };
-            editor.Closed += delegate { editor = null; };
+            ((Button)editor.FindName("Cancel")).Click += delegate { EndEdit(); RefreshEditor(); };
+            editor.Closed += delegate { editor = null; editing = null; };
             RefreshEditor();
             editor.Show();
             editor.Activate();
@@ -195,9 +251,44 @@ namespace ClockWidget
             editor.Left = x; editor.Top = y;
         }
 
+        // 목록의 알람을 위쪽 입력 칸으로 불러와 고치기 시작
+        void BeginEdit(Alarm a)
+        {
+            if (editor == null) return;
+            editing = a;
+            ((ComboBox)editor.FindName("Hour")).SelectedIndex = Math.Max(0, Math.Min(23, a.Hour));
+            ((ComboBox)editor.FindName("Minute")).SelectedIndex = Math.Max(0, Math.Min(59, a.Minute));
+            foreach (ToggleButton b in ((Panel)editor.FindName("Days")).Children)
+                b.IsChecked = (a.Days & (1 << (int)b.Tag)) != 0;
+            TextBox label = (TextBox)editor.FindName("Label");
+            label.Text = a.Label;
+            ShowEditMode(true);
+            RefreshEditor();
+            label.Focus();
+            label.SelectAll();
+        }
+
+        // 입력 칸을 비우고 새 알람 추가 상태로 되돌림
+        void EndEdit()
+        {
+            editing = null;
+            if (editor == null) return;
+            foreach (ToggleButton b in ((Panel)editor.FindName("Days")).Children) b.IsChecked = false;
+            ((TextBox)editor.FindName("Label")).Text = "";
+            ShowEditMode(false);
+        }
+
+        void ShowEditMode(bool on)
+        {
+            ((TextBlock)editor.FindName("Heading")).Text = L.T(on ? "알람 수정" : "새 알람");
+            ((Button)editor.FindName("Add")).Content = L.T(on ? "수정 저장" : "추가");
+            ((UIElement)editor.FindName("Cancel")).Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         public void RefreshEditor()
         {
             if (editor == null) return;
+            if (editing != null && !cfg.Alarms.Contains(editing)) EndEdit();
             Panel list = (Panel)editor.FindName("List");
             list.Children.Clear();
             ((UIElement)editor.FindName("Empty")).Visibility = cfg.Alarms.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -213,14 +304,17 @@ namespace ClockWidget
                 DockPanel.SetDock(del, Dock.Right);
                 del.Click += delegate { cfg.Alarms.Remove(a); OnChanged(); RefreshEditor(); };
 
-                TextBlock text = new TextBlock();
-                text.TextTrimming = TextTrimming.CharacterEllipsis;
-                text.Text = cfg.FormatTime(DateTime.Today.AddHours(a.Hour).AddMinutes(a.Minute), false) + "   " + a.DaysText + "   " + a.Label;
+                Button edit = new Button();
+                edit.Content = L.T("수정");
+                edit.Padding = new Thickness(10, 3, 10, 3);
+                edit.Margin = new Thickness(0, 0, 6, 0);
+                DockPanel.SetDock(edit, Dock.Right);
+                edit.Click += delegate { BeginEdit(a); };
+
                 CheckBox check = new CheckBox();
-                check.VerticalContentAlignment = VerticalAlignment.Center;
                 check.VerticalAlignment = VerticalAlignment.Center;
+                check.Margin = new Thickness(0, 0, 6, 0);
                 check.IsChecked = a.Enabled;
-                check.Content = text;
                 check.Click += delegate
                 {
                     a.Enabled = check.IsChecked == true;
@@ -228,10 +322,28 @@ namespace ClockWidget
                     OnChanged();
                 };
 
+                // 글자를 두 번 누르면 수정
+                TextBlock text = new TextBlock();
+                text.TextTrimming = TextTrimming.CharacterEllipsis;
+                text.VerticalAlignment = VerticalAlignment.Center;
+                text.Background = Brushes.Transparent;
+                text.Text = cfg.FormatTime(DateTime.Today.AddHours(a.Hour).AddMinutes(a.Minute), false) + "   " + a.DaysText + "   " + a.Label;
+                text.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
+                {
+                    if (e.ClickCount == 2) { BeginEdit(a); e.Handled = true; }
+                };
+
                 DockPanel row = new DockPanel();
                 row.Margin = new Thickness(0, 4, 0, 4);
+                if (a == editing)
+                {
+                    row.Background = Program.MakeBrush("#E8EEFB");
+                    text.FontWeight = FontWeights.SemiBold;
+                }
                 row.Children.Add(del);
+                row.Children.Add(edit);
                 row.Children.Add(check);
+                row.Children.Add(text);
                 list.Children.Add(row);
             }
         }
