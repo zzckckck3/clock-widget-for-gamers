@@ -317,6 +317,7 @@ namespace ClockWidget
 
         UIElement IconView(Shortcut s, double size)
         {
+            if (s.Label.Trim() != "") return LabelView(s, size);
             ImageSource source;
             if (icons.TryGetValue(IconKey(s), out source) && source != null)
             {
@@ -327,13 +328,10 @@ namespace ClockWidget
                 return img;
             }
             // 웹 주소이거나 아이콘을 찾지 못하면 첫 글자로 표시
-            string[] palette = { "#5B7FC7", "#4C9A84", "#B7739A", "#C08552", "#7B6DB5", "#5A8F9E" };
-            int sum = 0;
-            foreach (char c in s.Target) sum += c;
             Border box = new Border();
             box.Width = box.Height = size;
             box.CornerRadius = new CornerRadius(size / 5);
-            box.Background = Program.MakeBrush(palette[sum % palette.Length]);
+            box.Background = Program.MakeBrush(ColorOf(s));
             TextBlock t = new TextBlock();
             t.Text = s.Name != "" ? s.Name.Substring(0, 1).ToUpperInvariant() : "?";
             t.FontSize = size * 0.5;
@@ -341,6 +339,53 @@ namespace ClockWidget
             t.HorizontalAlignment = HorizontalAlignment.Center;
             t.VerticalAlignment = VerticalAlignment.Center;
             box.Child = t;
+            return box;
+        }
+
+        static string ColorOf(Shortcut s)
+        {
+            string[] palette = { "#5B7FC7", "#4C9A84", "#B7739A", "#C08552", "#7B6DB5", "#5A8F9E" };
+            int sum = 0;
+            foreach (char c in s.Target) sum += c;
+            return palette[sum % palette.Length];
+        }
+
+        // 띄어쓰기가 있으면 가운데에 가까운 띄어쓰기에서, 한글·한자 3자 이상은 글자 수 절반에서 줄을 나눔. 영어 단어는 자르지 않음
+        static string TwoLines(string text)
+        {
+            int best = -1;
+            for (int i = 0; i < text.Length; i++)
+                if (text[i] == ' ' && (best < 0 || Math.Abs(i - text.Length / 2.0) < Math.Abs(best - text.Length / 2.0))) best = i;
+            if (best > 0) return text.Substring(0, best).Trim() + "\n" + text.Substring(best + 1).Trim();
+            bool wide = false;
+            foreach (char c in text) if (c >= 0x1100) wide = true;
+            if (!wide || text.Length <= 2) return text;
+            int half = (text.Length + 1) / 2;
+            return text.Substring(0, half) + "\n" + text.Substring(half);
+        }
+
+        // 아이콘 대신 글자. 3자 이상은 두 줄로 나눠 크게 보이게 하고, 길면 칸에 맞게 작아짐
+        static UIElement LabelView(Shortcut s, double size)
+        {
+            string text = s.Label.Trim();
+            Border box = new Border();
+            box.Width = box.Height = size;
+            box.CornerRadius = new CornerRadius(size / 5);
+            box.Background = Program.MakeBrush(ColorOf(s));
+            TextBlock t = new TextBlock();
+            t.Text = TwoLines(text);
+            t.FontWeight = FontWeights.Bold;
+            t.Foreground = Brushes.White;
+            t.TextAlignment = TextAlignment.Center;
+            t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            t.FontSize = 20;
+            t.LineHeight = 21;
+            Viewbox fit = new Viewbox();
+            fit.Stretch = Stretch.Uniform;
+            fit.StretchDirection = StretchDirection.Both;
+            fit.Margin = new Thickness(size * (text.Length <= 1 ? 0.22 : 0.12));
+            fit.Child = t;
+            box.Child = fit;
             return box;
         }
 
@@ -500,6 +545,15 @@ namespace ClockWidget
             Panel list = Find<Panel>("List");
             list.Children.Clear();
             Find<UIElement>("Empty").Visibility = cfg.Shortcuts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (cfg.Shortcuts.Count > 0)
+            {
+                TextBlock hint = new TextBlock();
+                hint.Text = L.T("아이콘 옆 칸에 글자를 적으면 아이콘 대신 그 글자를 보여 줍니다. 짧을수록 크게 보이고, 비우면 아이콘으로 돌아갑니다.");
+                hint.TextWrapping = TextWrapping.Wrap;
+                hint.Foreground = Program.MakeBrush("#6B7280");
+                hint.Margin = new Thickness(0, 0, 4, 6);
+                list.Children.Add(hint);
+            }
             for (int n = 0; n < cfg.Shortcuts.Count; n++)
             {
                 int index = n;
@@ -516,9 +570,20 @@ namespace ClockWidget
                 AddRowButton(buttons, L.T("삭제"), null, true, delegate { Remove(s); });
                 row.Children.Add(buttons);
 
-                FrameworkElement icon = (FrameworkElement)IconView(s, 24);
+                Border icon = new Border();
+                icon.Child = IconView(s, 24);
                 icon.Margin = new Thickness(0, 0, 8, 0);
                 row.Children.Add(icon);
+
+                TextBox label = new TextBox();
+                label.Text = s.Label;
+                label.Width = 58;
+                label.Margin = new Thickness(0, 0, 6, 0);
+                label.VerticalContentAlignment = VerticalAlignment.Center;
+                label.ToolTip = L.T("아이콘 대신 보일 글자. 비우면 아이콘으로 돌아갑니다.");
+                label.TextChanged += delegate { s.Label = label.Text; cfg.Dirty = true; icon.Child = IconView(s, 24); Render(); };
+                DockPanel.SetDock(label, Dock.Left);
+                row.Children.Add(label);
 
                 TextBox name = new TextBox();
                 name.Text = s.Name;

@@ -439,6 +439,8 @@ namespace ClockWidget
             { "배치 비우기", "Clear layout" },
             { "격자에서 블록을 모두 뺍니다. 행과 열 수는 그대로입니다.", "Removes every block from the grid. The number of rows and columns stays." },
             { "블록을 새로 켜면 빈 칸에 저절로 들어갑니다. 비운 블록은 다시 놓을 때까지 위젯에 보이지 않습니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.", "A block you turn on goes into an empty cell automatically. A block you clear stays off the widget until you place it again. Areas of blocks that are off are shown faded; the block appears there when turned on. Rows and columns size themselves to their content." },
+            { "아이콘 대신 보일 글자. 비우면 아이콘으로 돌아갑니다.", "Text to show instead of the icon. Leave empty to use the icon." },
+            { "아이콘 옆 칸에 글자를 적으면 아이콘 대신 그 글자를 보여 줍니다. 짧을수록 크게 보이고, 비우면 아이콘으로 돌아갑니다.", "Type text in the box next to an icon to show it instead of the icon. Shorter text shows larger; leave it empty to use the icon again." },
         };
     }
 }

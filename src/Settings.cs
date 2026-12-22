@@ -61,6 +61,7 @@ namespace ClockWidget
         public string Name = "";
         public string Target = "";  // 웹 주소, 전체 경로, 또는 설정 폴더 기준 상대 경로
         public string Icon = "";    // 직접 고른 아이콘(설정 폴더 기준 상대 경로)
+        public string Label = "";   // 아이콘 대신 보일 글자. 비우면 아이콘
     }
 
     class DDay
@@ -365,7 +366,7 @@ namespace ClockWidget
             foreach (Dictionary<string, object> a in Records(d, "Shortcuts"))
             {
                 Shortcut x = new Shortcut();
-                x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Target = Get(a, "Target", ""); x.Icon = Get(a, "Icon", "");
+                x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Target = Get(a, "Target", ""); x.Icon = Get(a, "Icon", ""); x.Label = Get(a, "Label", "");
                 if (x.Target != "") s.Shortcuts.Add(x);
             }
         }
@@ -506,7 +507,7 @@ namespace ClockWidget
             foreach (Shortcut c in Shortcuts)
             {
                 Dictionary<string, object> x = new Dictionary<string, object>();
-                x["Id"] = c.Id; x["Name"] = c.Name; x["Target"] = c.Target; x["Icon"] = c.Icon;
+                x["Id"] = c.Id; x["Name"] = c.Name; x["Target"] = c.Target; x["Icon"] = c.Icon; x["Label"] = c.Label;
                 shortcuts.Add(x);
             }
             d["Shortcuts"] = shortcuts;
