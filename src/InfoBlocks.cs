@@ -260,6 +260,25 @@ namespace ClockWidget
 
         public ChecklistView(Settings cfg, Action edit) { this.cfg = cfg; this.edit = edit; }
 
+        // 매분(켤 때도) 부름. 초기화 시각이 지난 완료 항목을 다시 할 일로 되돌림
+        public void Tick(DateTime now)
+        {
+            bool any = false;
+            foreach (CheckItem x in cfg.Checklist)
+                if (x.ResetIfDue(now)) any = true;
+            if (!any) return;
+            cfg.Dirty = true;
+            Render();
+            if (Changed != null) Changed();
+        }
+
+        // "매일 06:00에 초기화" 같은 안내. 초기화 안 하면 ""
+        public static string ResetNote(CheckItem x)
+        {
+            if (x.Reset == "") return "";
+            return string.Format(L.T("매일 {0}에 초기화"), x.Reset);
+        }
+
         public void Render()
         {
             Root.Children.Clear();
@@ -279,10 +298,12 @@ namespace ClockWidget
                 line.Margin = new Thickness(0, 1, 0, 1);
                 line.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
                 line.Cursor = Cursors.Hand;
-                line.ToolTip = x.Done ? L.T("누르면 다시 할 일로") : L.T("누르면 완료");
+                string tip = x.Done ? L.T("누르면 다시 할 일로") : L.T("누르면 완료");
+                string note = ResetNote(x);
+                line.ToolTip = note == "" ? tip : tip + "\n" + note;
                 Blocks.OnClick(line, delegate
                 {
-                    x.Done = !x.Done;
+                    x.SetDone(!x.Done, DateTime.Now);
                     cfg.Dirty = true;
                     Render();
                     if (Changed != null) Changed();

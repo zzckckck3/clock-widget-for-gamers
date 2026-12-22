@@ -161,7 +161,7 @@ namespace ClockWidget
         {
             if (checks != null) { checks.Activate(); return; }
             DockPanel bottom;
-            checks = MakeWindow("체크리스트", 520, out checkRows, out bottom, "위젯에서 항목을 누르면 완료로 표시됩니다.");
+            checks = MakeWindow("체크리스트", 640, out checkRows, out bottom, "위젯에서 항목을 누르면 완료로 표시됩니다. 완료한 항목은 매일 정한 초기화 시각이 지나면 다시 할 일로 돌아옵니다.");
             Button clear = new Button();
             clear.Content = L.T("완료한 항목 지우기");
             clear.Padding = new Thickness(12, 5, 12, 5);
@@ -173,13 +173,26 @@ namespace ClockWidget
             add.Padding = new Thickness(14, 5, 14, 5);
             add.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(add, Dock.Right);
+            // 새 항목의 초기화 시각. 기본은 하루가 시작하는 0시
+            string newReset = "00:00";
+            ComboBox reset = ResetBox(newReset, delegate(string v) { newReset = v; });
+            reset.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(reset, Dock.Right);
+            TextBlock resetLabel = new TextBlock();
+            resetLabel.Text = L.T("초기화");
+            resetLabel.Foreground = Program.MakeBrush("#6B7280");
+            resetLabel.VerticalAlignment = VerticalAlignment.Center;
+            resetLabel.Margin = new Thickness(10, 0, 0, 0);
+            DockPanel.SetDock(resetLabel, Dock.Right);
             TextBox input = new TextBox();
             input.VerticalContentAlignment = VerticalAlignment.Center;
             Action addItem = delegate
             {
                 if (input.Text.Trim() == "") return;
+                CommitReset(reset);
                 CheckItem c = new CheckItem();
                 c.Text = input.Text.Trim();
+                c.Reset = newReset;
                 cfg.Checklist.Add(c);
                 cfg.ShowChecklist = true;
                 input.Text = "";
@@ -191,12 +204,64 @@ namespace ClockWidget
             input.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Return) { e.Handled = true; addItem(); } };
             bottom.Children.Add(clear);
             bottom.Children.Add(add);
+            bottom.Children.Add(reset);
+            bottom.Children.Add(resetLabel);
             bottom.Children.Add(input);
             checks.Closed += delegate { checks = null; };
             FillChecklist();
             checks.Show();
             checks.Activate();
             input.Focus();
+        }
+
+        static readonly string[] ResetChoices = { "00:00", "04:00", "05:00", "06:00", "09:00" };
+
+        // 초기화 시각 칸. 목록에서 고르거나 "6:30"처럼 직접 적음. set에는 "HH:mm" 또는 ""(초기화 안 함)이 감
+        static ComboBox ResetBox(string value, Action<string> set)
+        {
+            ComboBox box = new ComboBox();
+            box.IsEditable = true;
+            box.Width = 120;
+            box.VerticalContentAlignment = VerticalAlignment.Center;
+            box.ToolTip = L.T("완료한 항목이 매일 이 시각에 다시 할 일로 돌아옵니다. 직접 적을 수도 있습니다.");
+            box.Items.Add(L.T("초기화 안 함"));
+            foreach (string s in ResetChoices) box.Items.Add(s);
+            box.Text = value == "" ? L.T("초기화 안 함") : value;
+            ResetState state = new ResetState();
+            state.Value = value;
+            state.Set = set;
+            box.Tag = state;
+            box.SelectionChanged += delegate
+            {
+                string picked = box.SelectedItem as string;
+                if (picked == null) return;
+                state.Value = picked == L.T("초기화 안 함") ? "" : picked;
+                set(state.Value);
+            };
+            box.LostKeyboardFocus += delegate { CommitReset(box); };
+            box.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Return) { e.Handled = true; CommitReset(box); } };
+            return box;
+        }
+
+        class ResetState
+        {
+            public string Value;
+            public Action<string> Set;
+        }
+
+        // 적은 글자를 시각으로 읽어 반영. 알아볼 수 없으면 마지막 값으로 되돌림
+        static void CommitReset(ComboBox box)
+        {
+            ResetState state = box.Tag as ResetState;
+            if (state == null) return;
+            string none = L.T("초기화 안 함");
+            string text = box.Text.Trim();
+            string v = text == none || text == "-" ? "" : CheckItem.NormalizeReset(text);
+            if (v == null) v = state.Value;
+            state.Value = v;
+            state.Set(v);
+            string shown = v == "" ? none : v;
+            if (box.Text != shown) box.Text = shown;
         }
 
         // 위젯에서 완료 표시를 바꿨을 때도 부름
@@ -216,11 +281,14 @@ namespace ClockWidget
                 done.IsChecked = x.Done;
                 done.VerticalAlignment = VerticalAlignment.Center;
                 done.Margin = new Thickness(0, 0, 8, 0);
-                done.Click += delegate { x.Done = !x.Done; done.IsChecked = x.Done; Changed(); };
+                done.Click += delegate { x.SetDone(!x.Done, DateTime.Now); done.IsChecked = x.Done; Changed(); };
                 DockPanel.SetDock(done, Dock.Left);
                 StackPanel right = new StackPanel();
                 right.Orientation = Orientation.Horizontal;
                 DockPanel.SetDock(right, Dock.Right);
+                ComboBox reset = ResetBox(x.Reset, delegate(string v) { if (x.Reset == v) return; x.Reset = v; Changed(); });
+                reset.Margin = new Thickness(8, 0, 4, 0);
+                right.Children.Add(reset);
                 right.Children.Add(SmallButton("▲", "위로", delegate { Swap(cfg.Checklist, index, index - 1); Changed(); FillChecklist(); }));
                 right.Children.Add(SmallButton("▼", "아래로", delegate { Swap(cfg.Checklist, index, index + 1); Changed(); FillChecklist(); }));
                 right.Children.Add(SmallButton("✕", "삭제", delegate { cfg.Checklist.Remove(x); Changed(); FillChecklist(); }));

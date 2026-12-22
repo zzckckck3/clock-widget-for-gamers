@@ -96,6 +96,57 @@ namespace ClockWidget
         public string Id = Guid.NewGuid().ToString("N");
         public string Text = "";
         public bool Done;
+        public string Reset = "00:00";              // 매일 이 시각(HH:mm)이 지나면 다시 할 일로. ""이면 초기화 안 함
+        public DateTime DoneAt = DateTime.MinValue; // 완료로 표시한 때
+
+        public void SetDone(bool done, DateTime now)
+        {
+            Done = done;
+            DoneAt = done ? now : DateTime.MinValue;
+        }
+
+        // 초기화 시각이 지났으면 완료 표시를 풀고 true
+        public bool ResetIfDue(DateTime now)
+        {
+            if (!Done || Reset == "") return false;
+            TimeSpan t;
+            if (!TryParseReset(Reset, out t)) return false;
+            // now 이전에 가장 최근 돌아온 초기화 시각
+            DateTime last = now.Date + t;
+            if (last > now) last = last.AddDays(-1);
+            if (DoneAt >= last) return false;
+            SetDone(false, now);
+            return true;
+        }
+
+        static bool TryParseReset(string s, out TimeSpan t)
+        {
+            t = TimeSpan.Zero;
+            string n = NormalizeReset(s);
+            if (n == null || n == "") return false;
+            t = new TimeSpan(int.Parse(n.Substring(0, 2), CultureInfo.InvariantCulture), int.Parse(n.Substring(3, 2), CultureInfo.InvariantCulture), 0);
+            return true;
+        }
+
+        // 사용자가 적은 시각을 "HH:mm"으로. "6", "6:30", "0630", "18시" 같은 꼴을 받음. 알아볼 수 없으면 null
+        public static string NormalizeReset(string s)
+        {
+            if (s == null) return null;
+            s = s.Trim().Replace("시", ":").Replace("분", "").Replace(" ", "").TrimEnd(':');
+            if (s == "") return null;
+            string h, m;
+            int colon = s.IndexOf(':');
+            if (colon >= 0) { h = s.Substring(0, colon); m = s.Substring(colon + 1); }
+            else if (s.Length <= 2) { h = s; m = "0"; }
+            else if (s.Length <= 4) { h = s.Substring(0, s.Length - 2); m = s.Substring(s.Length - 2); }
+            else return null;
+            if (m == "") m = "0";
+            int hour, minute;
+            if (!int.TryParse(h, NumberStyles.None, CultureInfo.InvariantCulture, out hour) ||
+                !int.TryParse(m, NumberStyles.None, CultureInfo.InvariantCulture, out minute)) return null;
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || m.Length > 2) return null;
+            return hour.ToString("00", CultureInfo.InvariantCulture) + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
+        }
     }
 
     // 저장해 둔 위젯 상태 하나. Data는 settings.json과 같은 꼴(알람, 언어 제외)
@@ -258,6 +309,15 @@ namespace ClockWidget
                 {
                     CheckItem x = new CheckItem();
                     x.Id = Get(a, "Id", x.Id); x.Text = Get(a, "Text", ""); x.Done = Get(a, "Done", false);
+                    // 초기화 시각이 없던 이전 버전 항목은 매일 0시. 완료한 때를 모르면 지금으로 보아 바로 풀리지 않게 함
+                    string reset = Get(a, "Reset", "00:00");
+                    x.Reset = reset == "" ? "" : (CheckItem.NormalizeReset(reset) ?? "00:00");
+                    DateTime at;
+                    if (x.Done)
+                    {
+                        if (DateTime.TryParseExact(Get(a, "DoneAt", ""), "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out at)) x.DoneAt = at;
+                        else { x.DoneAt = DateTime.Now; s.Dirty = true; }
+                    }
                     s.Checklist.Add(x);
                 }
                 if (d.TryGetValue("Alarms", out list) && list is IEnumerable)
@@ -472,7 +532,8 @@ namespace ClockWidget
             foreach (CheckItem x in Checklist)
             {
                 Dictionary<string, object> o = new Dictionary<string, object>();
-                o["Id"] = x.Id; o["Text"] = x.Text; o["Done"] = x.Done;
+                o["Id"] = x.Id; o["Text"] = x.Text; o["Done"] = x.Done; o["Reset"] = x.Reset;
+                o["DoneAt"] = x.Done ? x.DoneAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) : "";
                 checks.Add(o);
             }
             Dictionary<string, object> d = Write();

@@ -965,7 +965,7 @@ namespace ClockWidget
             UpdateClock();
             if (cfg.ShowStopwatch) stopwatch.Update();
             alarms.Check(now);
-            if (now.Minute != lastMinute) { lastMinute = now.Minute; UpdateAlarmText(); RestoreAnchor(); calendar.Tick(now); ddayView.Tick(now); }
+            if (now.Minute != lastMinute) { lastMinute = now.Minute; UpdateAlarmText(); RestoreAnchor(); calendar.Tick(now); ddayView.Tick(now); checklist.Tick(now); }
             bool visible = window.IsVisible;
             weather.Tick(now, visible);
             media.Active = visible && cfg.ShowMedia;
