@@ -128,6 +128,12 @@ namespace ClockWidget
             reset.Margin = new Thickness(24, 0, 0, 0);
             reset.ToolTip = L.T("지금 켜진 블록으로 격자를 처음부터 다시 만듭니다.");
             reset.Click += delegate { spec = GridSpec.FromDocks(cfg); Changed(); };
+            Button clear = new Button();
+            clear.Content = L.T("배치 비우기");
+            clear.Padding = new Thickness(14, 4, 14, 4);
+            clear.Margin = new Thickness(8, 0, 0, 0);
+            clear.ToolTip = L.T("격자에서 블록을 모두 뺍니다. 행과 열 수는 그대로입니다.");
+            clear.Click += delegate { spec.Areas.Clear(); Changed(); };
             StackPanel top = new StackPanel();
             top.Orientation = Orientation.Horizontal;
             top.Margin = new Thickness(0, 2, 0, 12);
@@ -136,6 +142,7 @@ namespace ClockWidget
             top.Children.Add(Label(L.T("열"), 18));
             top.Children.Add(colsBox);
             top.Children.Add(reset);
+            top.Children.Add(clear);
             p.Children.Add(top);
 
             canvas = new Canvas();
@@ -150,7 +157,7 @@ namespace ClockWidget
             p.Children.Add(canvas);
 
             p.Children.Add(Note(L.T("칸을 누르거나 여러 칸을 끌어서 고르면 메뉴가 열립니다. 블록 넣기·옮기기, 정렬, 테두리·배경, 비우기를 할 수 있습니다. 여러 칸을 고르면 한 영역으로 합쳐집니다.")));
-            p.Children.Add(Note(L.T("켜져 있는데 자리가 없는 블록은 빈 칸에 저절로 들어갑니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.")));
+            p.Children.Add(Note(L.T("블록을 새로 켜면 빈 칸에 저절로 들어갑니다. 비운 블록은 다시 놓을 때까지 위젯에 보이지 않습니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.")));
             Refresh();
         }
 

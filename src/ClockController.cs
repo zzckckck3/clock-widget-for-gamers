@@ -328,11 +328,19 @@ namespace ClockWidget
         }
 
         // 격자를 설정대로 다시 만듦. 켜져 있는데 자리가 없는 블록은 빈 칸에 넣고 저장
+        HashSet<string> gridShown;     // 지난번 배치 때 켜져 있던 블록
+
         void ApplyGrid()
         {
             GridSpec spec = GridSpec.Parse(cfg.GridAreas);
-            if (spec == null) spec = GridSpec.FromDocks(cfg);
-            spec.PlaceMissing(delegate(string k) { return GridSpec.Shown(cfg, k); }, cfg.Vertical);
+            bool fresh = spec == null;
+            if (fresh) spec = GridSpec.FromDocks(cfg);
+            // 빈 칸에 저절로 넣는 건 새로 켠 블록뿐. 사용자가 비운 블록은 다시 놓을 때까지 그대로 둠
+            HashSet<string> nowShown = new HashSet<string>();
+            foreach (string k in GridSpec.Keys) if (GridSpec.Shown(cfg, k)) nowShown.Add(k);
+            HashSet<string> before = gridShown;
+            spec.PlaceMissing(delegate(string k) { return nowShown.Contains(k) && (fresh || (before != null && !before.Contains(k))); }, cfg.Vertical);
+            gridShown = nowShown;
             string text = spec.ToString();
             if (text != cfg.GridAreas) { cfg.GridAreas = text; cfg.Dirty = true; }
 

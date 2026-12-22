@@ -12,6 +12,7 @@ namespace ClockWidget
     {
         class Meter
         {
+            public bool Seen;   // 한 번이라도 읽었으면 잠깐 못 읽어도 숨기지 않음
             public string Name, Unit;
             public Func<bool> Enabled;
             public Func<SystemSample, double?> Read;
@@ -162,7 +163,9 @@ namespace ClockWidget
             {
                 if (m.Cell == null) continue;
                 double? v = last == null ? null : m.Read(last);
-                bool hide = last != null && v == null;
+                if (v != null) m.Seen = true;
+                // 이 PC에서 한 번도 읽지 못한 항목만 숨김. 잠깐 읽지 못한 값 때문에 칸이 빠졌다 들어오며 배치가 흔들리지 않게 함
+                bool hide = last != null && v == null && !m.Seen;
                 // UniformGrid는 숨긴 칸도 자리를 차지하므로 실제로 빼고 넣음
                 if (hide) grid.Children.Remove(m.Cell);
                 else if (!grid.Children.Contains(m.Cell)) grid.Children.Insert(shown, m.Cell);

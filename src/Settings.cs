@@ -231,6 +231,7 @@ namespace ClockWidget
 
         // 추가 블록
         public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;
+        public int MediaWidth = 14;   // 곡 제목 칸 너비(곡 글자 크기의 배수). 넘치는 제목은 흘러감
         // 자동 배치 격자(GridSpec 문자열). 비어 있으면 위의 ...Dock 값으로 처음 한 번 만듦
         public string GridAreas = "";
         public string InfoDock = "Right";           // 자동 배치에서 달력·D-day·체크리스트·날씨·곡 칸의 자리

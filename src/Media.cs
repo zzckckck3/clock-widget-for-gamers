@@ -3,6 +3,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Windows.Foundation;
 using Windows.Media.Control;
@@ -60,7 +61,7 @@ namespace ClockWidget
     // 위젯 안의 재생 중인 곡 칸
     class MediaView
     {
-        const int IntervalMs = 1500, MaxTitle = 32;
+        const int IntervalMs = 1500, MaxTitle = 200;
 
         readonly Settings cfg;
         public readonly StackPanel Root = new StackPanel();
@@ -132,6 +133,48 @@ namespace ClockWidget
 
         public void Render() { Show(true); }
 
+        // 정해진 폭의 칸. 글자가 더 길면 2초 멈췄다가 끝까지 흘러가고 처음으로 이어짐
+        FrameworkElement Scroll(string text, double scale, double width, double opacity)
+        {
+            OutlinedText a = Blocks.Text(cfg, "Media", text, scale);
+            a.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = a.DesiredSize.Width, h = a.DesiredSize.Height;
+            Canvas box = new Canvas();
+            box.Width = Math.Max(20, width);
+            box.Height = h;
+            box.ClipToBounds = true;
+            box.Opacity = opacity;
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            if (w <= box.Width) { box.Children.Add(a); return box; }
+            double gap = Math.Max(24, h * 2);
+            OutlinedText b = Blocks.Text(cfg, "Media", text, scale);
+            a.Margin = new Thickness(0, 0, gap, 0);
+            StackPanel row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Children.Add(a);
+            row.Children.Add(b);
+            TranslateTransform move = new TranslateTransform();
+            row.RenderTransform = move;
+            box.Children.Add(row);
+            // 오른쪽 끝을 흐리게 해서 잘린 글자가 이어진다는 걸 보여 줌
+            LinearGradientBrush fade = new LinearGradientBrush();
+            fade.StartPoint = new Point(0, 0);
+            fade.EndPoint = new Point(1, 0);
+            fade.GradientStops.Add(new GradientStop(Colors.Black, 0));
+            fade.GradientStops.Add(new GradientStop(Colors.Black, 0.9));
+            fade.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
+            box.OpacityMask = fade;
+            double distance = w + gap, speed = Math.Max(25, h * 2.2);
+            DoubleAnimationUsingKeyFrames anim = new DoubleAnimationUsingKeyFrames();
+            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2))));
+            anim.KeyFrames.Add(new LinearDoubleKeyFrame(-distance, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(2 + distance / speed))));
+            anim.RepeatBehavior = RepeatBehavior.Forever;
+            Timeline.SetDesiredFrameRate(anim, 30);   // 게임 중 부담을 줄임
+            move.BeginAnimation(TranslateTransform.XProperty, anim);
+            return box;
+        }
+
         static string Cut(string s)
         {
             return s.Length > MaxTitle ? s.Substring(0, MaxTitle - 1) + "…" : s;
@@ -156,15 +199,23 @@ namespace ClockWidget
                 Root.Children.Add(none);
                 return;
             }
-            OutlinedText title = Blocks.Text(cfg, "Media", "♪ " + Cut(last.Title), 1.1);
-            title.HorizontalAlignment = HorizontalAlignment.Left;
-            Root.Children.Add(title);
+            // 칸 너비는 곡이 바뀌어도 그대로. 넘치는 글자는 옆으로 흘러감
+            double width = style.Size * Math.Max(6, cfg.MediaWidth);
+            OutlinedText note = Blocks.Text(cfg, "Media", "♪ ", 1.1);
+            note.VerticalAlignment = VerticalAlignment.Center;
+            note.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double indent = note.DesiredSize.Width;
+            DockPanel titleRow = new DockPanel();
+            titleRow.HorizontalAlignment = HorizontalAlignment.Left;
+            DockPanel.SetDock(note, Dock.Left);
+            titleRow.Children.Add(note);
+            titleRow.Children.Add(Scroll(Cut(last.Title), 1.1, width - indent, 1));
+            Root.Children.Add(titleRow);
             if (last.Artist != "")
             {
-                OutlinedText artist = Blocks.Text(cfg, "Media", Cut(last.Artist), 0.9);
-                artist.Opacity = 0.75;
+                FrameworkElement artist = Scroll(Cut(last.Artist), 0.9, width - indent, 0.75);
                 artist.HorizontalAlignment = HorizontalAlignment.Left;
-                artist.Margin = new Thickness(style.Size * 1.1, 0, 0, 0);
+                artist.Margin = new Thickness(indent, 0, 0, 0);
                 Root.Children.Add(artist);
             }
             StackPanel buttons = new StackPanel();

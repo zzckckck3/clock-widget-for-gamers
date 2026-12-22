@@ -189,6 +189,9 @@ namespace ClockWidget
                                                     Btn("남은 할 일...", delegate { hooks.OpenColor("CheckTodo"); }))));
             p.Children.Add(Row("할 일 채우는 순서", Choice(new string[][] { new string[] { "Row", "가로로 먼저" }, new string[] { "Column", "세로로 먼저" } },
                 delegate { return cfg.ChecklistFill; }, delegate(string v) { cfg.ChecklistFill = v; }, 110)));
+            p.Children.Add(Row("곡 제목 칸 너비", Choice(new string[][] {
+                new string[] { "10", "좁게" }, new string[] { "14", "보통" }, new string[] { "20", "넓게" }, new string[] { "28", "아주 넓게" } },
+                delegate { return cfg.MediaWidth.ToString(); }, delegate(string v) { cfg.MediaWidth = int.Parse(v); }, 110)));
             StackPanel kinds = Across();
             foreach (string[] k in new string[][] {
                 new string[] { "Calendar", "달력" }, new string[] { "DDay", "D-day" }, new string[] { "Checklist", "체크리스트" },
@@ -201,6 +204,7 @@ namespace ClockWidget
                 kinds.Children.Add(b);
             }
             p.Children.Add(Row("글꼴·크기·색", kinds));
+            p.Children.Add(Note("곡 제목 칸은 곡이 바뀌어도 너비가 그대로이고, 칸보다 긴 제목은 옆으로 흘러갑니다."));
             p.Children.Add(Note("공휴일은 대체공휴일까지 계산합니다. 선거일, 임시공휴일은 들어 있지 않습니다."));
 
             p.Children.Add(Line());

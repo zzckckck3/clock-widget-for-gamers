@@ -412,7 +412,6 @@ namespace ClockWidget
             { "배경 투명도", "Background transparency" },
             { "테두리 투명도|테두리·배경", "Border transparency" },
             { "여기에 놓을 블록", "Block to place here" },
-            { "켜져 있는데 자리가 없는 블록은 빈 칸에 저절로 들어갑니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.", "Blocks that are on but have no area are put into an empty cell automatically. Areas of blocks that are off are shown faded; the block appears there when turned on. Rows and columns size themselves to their content." },
             { "모서리 둥글기", "Corner radius" },
             { "안쪽 여백", "Inner padding" },
             { "닫기", "Close" },
@@ -432,6 +431,14 @@ namespace ClockWidget
             { "할 일 버튼 색", "To-do button colors" },
             { "완료한 할 일...", "Done..." },
             { "남은 할 일...", "Open..." },
+            { "곡 제목 칸 너비", "Song title width" },
+            { "좁게", "Narrow" },
+            { "넓게", "Wide" },
+            { "아주 넓게", "Extra wide" },
+            { "곡 제목 칸은 곡이 바뀌어도 너비가 그대로이고, 칸보다 긴 제목은 옆으로 흘러갑니다.", "The song title area keeps its width when the song changes; longer titles scroll sideways." },
+            { "배치 비우기", "Clear layout" },
+            { "격자에서 블록을 모두 뺍니다. 행과 열 수는 그대로입니다.", "Removes every block from the grid. The number of rows and columns stays." },
+            { "블록을 새로 켜면 빈 칸에 저절로 들어갑니다. 비운 블록은 다시 놓을 때까지 위젯에 보이지 않습니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.", "A block you turn on goes into an empty cell automatically. A block you clear stays off the widget until you place it again. Areas of blocks that are off are shown faded; the block appears there when turned on. Rows and columns size themselves to their content." },
         };
     }
 }
