@@ -174,8 +174,7 @@ namespace ClockWidget
                 if (m.Name == "RAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.RamUsedGb, last.RamTotalGb);
                 if (m.Name == "VRAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.VramUsedGb, last.VramTotalGb);
             }
-            bool side = !cfg.Freeform && (cfg.SystemDock == "Left" || cfg.SystemDock == "Right");
-            grid.Columns = Math.Max(1, Math.Min(shown, cfg.Vertical || side ? 1 : cfg.SystemColumns));
+            grid.Columns = Math.Max(1, Math.Min(shown, cfg.SystemColumns));
             grid.Visibility = cfg.ShowSystem && shown > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }

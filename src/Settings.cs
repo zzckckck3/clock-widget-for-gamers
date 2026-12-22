@@ -170,7 +170,9 @@ namespace ClockWidget
         public bool ShowSystem = true, SysCpu = true, SysRam = true, SysGpu = true, SysGpuTemp = false, SysPcTemp = false, SysBars = true;
         public string SystemDock = "Left";
         public string BarColor = "";            // 비어 있으면 시스템 사용량 글자 색을 따름
-        public int SystemColumns = 3;
+        public int SystemColumns = 1;
+        // 2.2부터 한 줄 개수를 어느 배치에서나 그대로 씀. 이 값이 없는 이전 설정은 보이던 모양을 지키도록 옮김
+        public bool SystemColumnsEverywhere = true;
         public bool SysVram = true, SysNet;
 
         // 추가 블록
@@ -226,6 +228,7 @@ namespace ClockWidget
                     new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath));
                 ReadFields(s, d);
                 if (!d.ContainsKey("Language")) s.Language = "ko";    // 언어 설정이 없던 이전 버전은 한국어였음
+                s.KeepOldSystemColumns(d);
                 ReadStyles(s, d);
                 ReadShortcuts(s, d);
                 object list;
@@ -312,8 +315,17 @@ namespace ClockWidget
             foreach (string k in NotInPreset) keep[k] = GetType().GetField(k).GetValue(this);
             ReadFields(this, d);
             foreach (KeyValuePair<string, object> k in keep) GetType().GetField(k.Key).SetValue(this, k.Value);
+            KeepOldSystemColumns(d);
             if (d.ContainsKey("Styles")) ReadStyles(this, d);
             ReadShortcuts(this, d);
+        }
+
+        // 이전 버전은 세로 모드나 왼쪽·오른쪽 배치에서 시스템 사용량을 한 줄에 하나만 보였음. 보이던 모양을 지킴
+        void KeepOldSystemColumns(Dictionary<string, object> d)
+        {
+            if (d.ContainsKey("SystemColumnsEverywhere")) return;
+            SystemColumnsEverywhere = true;
+            if (!Freeform && (Vertical || SystemDock == "Left" || SystemDock == "Right")) SystemColumns = 1;
         }
 
         // 상태 하나가 쓰는, 설정 폴더 안의 파일(바탕 사진, 바로가기 복사본, 아이콘)
