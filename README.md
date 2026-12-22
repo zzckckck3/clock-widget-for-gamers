@@ -12,12 +12,12 @@ A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with
 - **Grid layout**: arrange blocks on a rows × columns grid; merge cells so a block spans several, set alignment, and give any area its own border & background (color, transparency, border width, corner radius, padding)
 - **Blocks**: shortcuts, system usage, clock, calendar, D-day, checklist, weather and now playing — turn each on or off
 - **System usage**: CPU, RAM, GPU, VRAM, GPU temperature, PC temperature and network speed (only items your PC reports are shown); items per row is adjustable
-- **Shortcut panel**: launch programs and websites with one click; rename, change icons, reorder, resize, set icons per row
+- **Shortcut panel**: launch programs and websites with one click; rename, change icons or show short text with your own colors instead, reorder, resize, set icons per row, spacing and padding
 - **Calendar**: monthly calendar with Korean public holidays and D-day dots
 - **D-day**: countdowns such as `D-12`, optionally repeating every year
 - **Checklist**: to-dos shown as buttons in rows and columns; each item can reset daily at a chosen time (default 00:00) — handy for game dailies; colors for done/open items
 - **Weather**: current weather, high/low and chance of rain (Open-Meteo, no account needed)
-- **Now playing**: title and artist of the song playing in Spotify, a browser, etc., with previous/play/next buttons
+- **Now playing**: title and artist of the song playing in Spotify, a browser, etc., with previous/play/next buttons; the title fills its area and long titles scroll
 - **Stopwatch**: opens in its own small window you can place anywhere; laps with the fastest and slowest highlighted
 - **Alarms**: multiple alarms, weekly repeat, notes, 5-minute snooze
 - **Hotkeys**: show/hide the clock, open settings, start/stop the stopwatch, next preset
@@ -51,7 +51,7 @@ Everything is in **Settings**. The right-click menu (on the clock or the tray ic
 | Show / hide | Left-click the tray icon, or the hotkey (`Ctrl+Alt+C` by default) |
 | Move | Drag the clock |
 | Resize | Drag the grip in the bottom-right corner or use the mouse wheel; Settings → Size |
-| Arrange blocks | Settings → Layout: click a cell or drag over several cells, then pick a block, alignment, border & background, or clear |
+| Arrange blocks | Settings → Layout: click a cell or drag over several cells, then pick a block, alignment, border & background, or clear. "Clear layout" empties the grid; spacing between blocks and shortcuts is set below the grid |
 | Turn blocks on/off | Right-click → Show, or Settings → On/Off |
 | Add a shortcut | Click the `+` tile, or drop an icon or browser link onto the clock |
 | Shortcuts, alarms, D-days, checklist, presets | Settings → Features → Edit |
