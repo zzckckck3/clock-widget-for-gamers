@@ -448,13 +448,6 @@ namespace ClockWidget
             };
             NumberBox.Hook(Find<TextBox>("SizeV"), size, null, SyncOptions);
             NumberBox.Hook(Find<TextBox>("ColumnsV"), columns, null, SyncOptions);
-            ComboBox dock = Find<ComboBox>("Dock");
-            dock.SelectionChanged += delegate
-            {
-                if (syncing || dock.SelectedItem == null) return;
-                cfg.ShortcutDock = (string)((ComboBoxItem)dock.SelectedItem).Tag;
-                OptionChanged();
-            };
             CheckBox names = Find<CheckBox>("Names"), plus = Find<CheckBox>("Plus");
             names.Click += delegate { cfg.ShortcutNames = names.IsChecked == true; OptionChanged(); };
             plus.Click += delegate { cfg.ShortcutAdd = plus.IsChecked == true; OptionChanged(); };
@@ -484,7 +477,6 @@ namespace ClockWidget
                 Find<Slider>("Columns").Value = Columns;
                 NumberBox.Show(Find<TextBox>("ColumnsV"), Columns + L.T("개"));
                 Find<TextBlock>("ColumnsT").Text = cfg.Vertical ? L.T("한 줄 (세로)") : L.T("한 줄 (가로)");
-                foreach (ComboBoxItem i in Find<ComboBox>("Dock").Items) if ((string)i.Tag == cfg.ShortcutDock) i.IsSelected = true;
                 Find<CheckBox>("Names").IsChecked = cfg.ShortcutNames;
                 Find<CheckBox>("Plus").IsChecked = cfg.ShortcutAdd;
             }

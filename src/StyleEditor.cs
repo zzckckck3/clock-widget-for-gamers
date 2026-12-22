@@ -49,6 +49,7 @@ namespace ClockWidget
         readonly SystemView system;
         readonly Action<string> setLanguage;
         readonly FeatureTab features;
+        readonly GridEditor grid;
         readonly List<KeyValuePair<CheckBox, Toggle>> checks = new List<KeyValuePair<CheckBox, Toggle>>();
         Window win;
         string editing = "Back";    // 색상 탭에서 고치는 색. "글자:Date", "테두리:Date" 꼴도 있음
@@ -61,6 +62,7 @@ namespace ClockWidget
             hooks.OpenText = OpenText;
             hooks.OpenColor = OpenColor;
             features = new FeatureTab(cfg, hooks);
+            grid = new GridEditor(cfg, hooks);
             this.cfg = cfg;
             this.colorsChanged = colorsChanged;
             this.photoChanged = photoChanged;
@@ -139,7 +141,6 @@ namespace ClockWidget
                 SelectTag("ColorTarget", editing);
                 SelectTag("Kind", kind);
                 SelectTag("Weight", Style.Weight);
-                SelectTag("SystemDock", cfg.SystemDock);
                 SelectTag("DateFormat", cfg.DateFormat);
                 SelectTag("DayFormat", !L.English ? cfg.DayFormat :
                     cfg.DayFormat == "English" ? "Short" : cfg.DayFormat == "EnglishFull" ? "Full" : cfg.DayFormat);
@@ -182,6 +183,7 @@ namespace ClockWidget
                 Find<UIElement>("TintRow").IsEnabled = cfg.Photo != "";
                 Find<Button>("PhotoClear").IsEnabled = cfg.Photo != "";
                 features.Sync();
+                grid.Sync();
             }
             finally { syncing = false; }
         }
@@ -484,6 +486,7 @@ namespace ClockWidget
             BuildTargets();
             HookValueBoxes();
             features.Build(Find<Panel>("Features"));
+            grid.Build(Find<Panel>("GridTab"));
             // 영어 화면에서는 영어 요일 항목이 겹치므로 뺌
             if (L.English) for (int i = 0; i < 2; i++) Find<ComboBox>("DayFormat").Items.RemoveAt(3);
             ComboBox language = Find<ComboBox>("Language");
@@ -500,7 +503,6 @@ namespace ClockWidget
             HookTag("DayFormat", delegate(string v) { cfg.DayFormat = v; });
             HookTag("DayPlace", delegate(string v) { cfg.DayPlace = v; });
             HookTag("DatePlace", delegate(string v) { cfg.DatePlace = v; });
-            HookTag("SystemDock", delegate(string v) { cfg.SystemDock = v; });
             CheckBox showSystem = Find<CheckBox>("ShowSystem"), follow = Find<CheckBox>("ColorFollow"), barFollow = Find<CheckBox>("BarFollow");
             follow.Click += delegate { Style.Color = follow.IsChecked == true ? "" : cfg.TextColor; Apply(layoutChanged); };
             barFollow.Click += delegate { cfg.BarColor = barFollow.IsChecked == true ? "" : OutlinedText.ColorOf(cfg, "System"); Apply(layoutChanged); };

@@ -171,9 +171,6 @@ namespace ClockWidget
 
             p.Children.Add(Line());
             p.Children.Add(Head("달력 · D-day · 체크리스트 · 날씨 · 재생 중인 곡"));
-            p.Children.Add(Row("자리 (자동 배치)", Choice(new string[][] {
-                new string[] { "Right", "오른쪽" }, new string[] { "Left", "왼쪽" }, new string[] { "Bottom", "아래" }, new string[] { "Top", "위" } },
-                delegate { return cfg.InfoDock; }, delegate(string v) { cfg.InfoDock = v; }, 110)));
             p.Children.Add(Row("주 시작 요일", Choice(new string[][] { new string[] { "Sun", "일요일" }, new string[] { "Mon", "월요일" } },
                 delegate { return cfg.WeekStart; }, delegate(string v) { cfg.WeekStart = v; }, 110)));
             p.Children.Add(Across(

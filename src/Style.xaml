@@ -105,6 +105,7 @@
     <TextBlock Text="자유 배치" FontWeight="SemiBold" Margin="0,0,0,4"/>
     <TextBlock Text="시계를 우클릭 → 배치 편집을 켜면 시간, 날짜, 요일, 알람, 스톱워치, 시스템 사용량, 바로가기를 위젯 안 아무 데나 끌어다 놓을 수 있습니다. 다른 블록에 맞춰 붙고, Alt를 누른 채 끌면 붙지 않습니다. 자유 배치 중에는 위의 시계 위치와 칸 위치 설정이 쓰이지 않습니다." FontSize="12" Foreground="#6B7280" TextWrapping="Wrap"/>
    </StackPanel></TabItem>
+   <TabItem Header="배치" Padding="12,5"><StackPanel x:Name="GridTab"/></TabItem>
    <TabItem Header="색상" Padding="12,5"><StackPanel Margin="14,14,14,16">
     <TextBlock Text="파스텔 추천 (바탕 + 모든 글자 한 번에)" FontWeight="SemiBold"/>
     <UniformGrid x:Name="Combos" Columns="6" Margin="-3,8,-3,0"/>
@@ -174,11 +175,6 @@
     <DockPanel Margin="0,6"><TextBlock Text="한 줄 개수" Width="120" VerticalAlignment="Center"/>
       <TextBox x:Name="SystemColumnsV" DockPanel.Dock="Right" Width="58" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
       <Slider x:Name="SystemColumns" Minimum="1" Maximum="5" LargeChange="1" VerticalAlignment="Center"/></DockPanel>
-    <DockPanel Margin="0,6"><TextBlock Text="위치" Width="120" VerticalAlignment="Center"/>
-      <ComboBox x:Name="SystemDock" Width="110" HorizontalAlignment="Left">
-        <ComboBoxItem Content="아래" Tag="Bottom"/><ComboBoxItem Content="위" Tag="Top"/>
-        <ComboBoxItem Content="왼쪽" Tag="Left"/><ComboBoxItem Content="오른쪽" Tag="Right"/>
-      </ComboBox></DockPanel>
    </StackPanel></TabItem>
    <TabItem Header="기능" Padding="12,5"><StackPanel x:Name="Features"/></TabItem>
   </TabControl>

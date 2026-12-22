@@ -397,6 +397,21 @@ namespace ClockWidget
             { "눌러서 시작/정지", "Click to start/stop" },
             { "구간 {0}", "Lap {0}" },
             { "스톱워치 숨기기", "Hide stopwatch" },
+            { "배치", "Layout" },
+            { "바로가기", "Shortcuts" },
+            { "자동 배치 격자", "Automatic layout grid" },
+            { "기본 배치", "Default layout" },
+            { "지금 켜진 블록으로 격자를 처음부터 다시 만듭니다.", "Rebuilds the grid from scratch with the blocks that are on." },
+            { "행", "Rows" },
+            { "열", "Columns" },
+            { "가운데", "Center" },
+            { "(꺼짐)", "(off)" },
+            { "여기에 놓을 블록", "Block to place here" },
+            { "다른 블록으로 바꾸기", "Replace with" },
+            { "격자를 끌어 칸을 고른 뒤(여러 칸을 고르면 합쳐짐) 넣을 블록을 고르세요. 놓인 블록을 누르면 바꾸기, 정렬, 지우기를 할 수 있습니다.", "Drag across the grid to select cells (several cells are merged), then pick a block. Click a placed block to replace it, change its alignment or clear it." },
+            { "켜져 있는데 자리가 없는 블록은 빈 칸에 저절로 들어갑니다. 꺼진 블록의 자리는 흐리게 보이며, 켜면 그 자리에 나타납니다. 행과 열의 크기는 안에 든 내용에 맞춰집니다.", "Blocks that are on but have no area are put into an empty cell automatically. Areas of blocks that are off are shown faded; the block appears there when turned on. Rows and columns size themselves to their content." },
+            { "지금은 자유 배치 중이라 이 격자가 쓰이지 않습니다. 시계를 우클릭 → 자동 배치로 되돌리기를 하면 적용됩니다.", "Free layout is on, so this grid is not used now. Right-click the clock → Reset to automatic layout to apply it." },
+            { "자유 배치(우클릭 → 배치 편집) 중에는 이 격자가 쓰이지 않습니다.", "This grid is not used while free layout (right-click → Edit layout) is on." },
         };
     }
 }
