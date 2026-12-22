@@ -13,6 +13,7 @@ namespace ClockWidget
         class Meter
         {
             public bool Seen;   // 한 번이라도 읽었으면 잠깐 못 읽어도 숨기지 않음
+            public int Item;    // SystemMonitor의 읽을 항목(0이면 늘 읽음)
             public string Name, Unit;
             public Func<bool> Enabled;
             public Func<SystemSample, double?> Read;
@@ -35,13 +36,13 @@ namespace ClockWidget
         {
             this.cfg = cfg;
             grid = (UniformGrid)clock.FindName("SystemGrid");
-            Add("CPU", "%", delegate { return cfg.SysCpu; }, delegate(SystemSample s) { return s.Cpu; });
-            Add("RAM", "%", delegate { return cfg.SysRam; }, delegate(SystemSample s) { return s.Ram; });
-            Add("GPU", "%", delegate { return cfg.SysGpu; }, delegate(SystemSample s) { return s.Gpu; });
-            Add("GPU 온도", "°C", delegate { return cfg.SysGpuTemp; }, delegate(SystemSample s) { return s.GpuTemp; });
-            Add("PC 온도", "°C", delegate { return cfg.SysPcTemp; }, delegate(SystemSample s) { return s.PcTemp; });
-            Add("VRAM", "%", delegate { return cfg.SysVram; }, delegate(SystemSample s) { return s.Vram; });
-            Add("네트워크", "", delegate { return cfg.SysNet; }, delegate(SystemSample s) { return s.NetDown; });
+            Add("CPU", "%", 0, delegate { return cfg.SysCpu; }, delegate(SystemSample s) { return s.Cpu; });
+            Add("RAM", "%", 0, delegate { return cfg.SysRam; }, delegate(SystemSample s) { return s.Ram; });
+            Add("GPU", "%", SystemMonitor.Gpu, delegate { return cfg.SysGpu; }, delegate(SystemSample s) { return s.Gpu; });
+            Add("GPU 온도", "°C", SystemMonitor.GpuTemp, delegate { return cfg.SysGpuTemp; }, delegate(SystemSample s) { return s.GpuTemp; });
+            Add("PC 온도", "°C", SystemMonitor.PcTemp, delegate { return cfg.SysPcTemp; }, delegate(SystemSample s) { return s.PcTemp; });
+            Add("VRAM", "%", SystemMonitor.Vram, delegate { return cfg.SysVram; }, delegate(SystemSample s) { return s.Vram; });
+            Add("네트워크", "", SystemMonitor.Net, delegate { return cfg.SysNet; }, delegate(SystemSample s) { return s.NetDown; });
             meters[meters.Count - 1].Format = delegate(SystemSample s) { return "↓" + Speed(s.NetDown) + " ↑" + Speed(s.NetUp); };
             monitor = new SystemMonitor(delegate(SystemSample s)
             {
@@ -59,27 +60,31 @@ namespace ClockWidget
             return (b / 1024 / 1024).ToString(b < 10 * 1024 * 1024 ? "0.0" : "0") + "M";
         }
 
-        void Add(string name, string unit, Func<bool> enabled, Func<SystemSample, double?> read)
+        void Add(string name, string unit, int item, Func<bool> enabled, Func<SystemSample, double?> read)
         {
             Meter m = new Meter();
-            m.Name = name; m.Unit = unit; m.Enabled = enabled; m.Read = read;
+            m.Name = name; m.Unit = unit; m.Item = item; m.Enabled = enabled; m.Read = read;
             meters.Add(m);
         }
 
-        // 이 PC에서 읽지 못한 항목 이름
+        // 켜 두었지만 이 PC에서 읽지 못해 숨긴 항목 이름(끈 항목은 읽지 않으므로 넣지 않음)
         public string Unavailable
         {
             get
             {
                 if (last == null) return "";
                 List<string> names = new List<string>();
-                foreach (Meter m in meters) if (m.Read(last) == null) names.Add(L.T(m.Name));
+                foreach (Meter m in meters) if (m.Enabled() && Asked(m) && !m.Seen && m.Read(last) == null) names.Add(L.T(m.Name));
                 return string.Join(", ", names.ToArray());
             }
         }
 
         public void Render(bool visible)
         {
+            // 켠 항목만 읽게 함
+            monitor.Want((cfg.SysGpu ? SystemMonitor.Gpu : 0) | (cfg.SysGpuTemp ? SystemMonitor.GpuTemp : 0) |
+                         (cfg.SysPcTemp ? SystemMonitor.PcTemp : 0) | (cfg.SysVram ? SystemMonitor.Vram : 0) |
+                         (cfg.SysNet ? SystemMonitor.Net : 0));
             monitor.Active = visible && cfg.ShowSystem;
             grid.Children.Clear();
             foreach (Meter m in meters) m.Cell = null;
@@ -156,6 +161,9 @@ namespace ClockWidget
             return b;
         }
 
+        // 마지막 값을 읽을 때 이 항목도 읽었는지(방금 켠 항목은 아직 읽지 않았음)
+        bool Asked(Meter m) { return last != null && (m.Item & last.Items) == m.Item; }
+
         void Show()
         {
             int shown = 0;
@@ -165,7 +173,7 @@ namespace ClockWidget
                 double? v = last == null ? null : m.Read(last);
                 if (v != null) m.Seen = true;
                 // 이 PC에서 한 번도 읽지 못한 항목만 숨김. 잠깐 읽지 못한 값 때문에 칸이 빠졌다 들어오며 배치가 흔들리지 않게 함
-                bool hide = last != null && v == null && !m.Seen;
+                bool hide = Asked(m) && v == null && !m.Seen;
                 // UniformGrid는 숨긴 칸도 자리를 차지하므로 실제로 빼고 넣음
                 if (hide) grid.Children.Remove(m.Cell);
                 else if (!grid.Children.Contains(m.Cell)) grid.Children.Insert(shown, m.Cell);

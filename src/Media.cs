@@ -141,9 +141,9 @@ namespace ClockWidget
 
         public void Render() { Show(true); }
 
-        Marquee Scroll(string text, double scale, double minWidth, double opacity, double indent)
+        Marquee Scroll(string text, double scale, double minWidth, double opacity, double indent, bool moving)
         {
-            return new Marquee(Blocks.Text(cfg, "Media", text, scale), Blocks.Text(cfg, "Media", text, scale), minWidth, opacity, Align, indent);
+            return new Marquee(Blocks.Text(cfg, "Media", text, scale), Blocks.Text(cfg, "Media", text, scale), minWidth, opacity, Align, indent, moving);
         }
 
         static string Cut(string s)
@@ -157,6 +157,8 @@ namespace ClockWidget
             string key = !cfg.ShowMedia ? "-" : unsupported ? "x" : last == null ? "" : last.Title + "\n" + last.Artist + "\n" + last.Playing;
             if (!force && key == shown) return;
             shown = key;
+            // 지난 글자 칸의 움직임을 멈추고 비움(떼어 낸 칸이 계속 그려지지 않게)
+            foreach (UIElement e in Root.Children) { Marquee m = e as Marquee; if (m != null) m.Stop(); }
             Root.Children.Clear();
             Root.Visibility = cfg.ShowMedia && !unsupported ? Visibility.Visible : Visibility.Collapsed;
             if (!cfg.ShowMedia || unsupported) return;
@@ -175,8 +177,9 @@ namespace ClockWidget
             OutlinedText note = Blocks.Text(cfg, "Media", "♪ ", 1.1);
             note.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double indent = Align == "Left" ? note.DesiredSize.Width : 0;
-            Root.Children.Add(Scroll("♪ " + Cut(last.Title), 1.1, width, 1, 0));
-            if (last.Artist != "") Root.Children.Add(Scroll(Cut(last.Artist), 0.9, width, 0.75, indent));
+            // 일시 정지 중에는 흘러가지 않고 처음 부분만 보여 줌
+            Root.Children.Add(Scroll("♪ " + Cut(last.Title), 1.1, width, 1, 0, last.Playing));
+            if (last.Artist != "") Root.Children.Add(Scroll(Cut(last.Artist), 0.9, width, 0.75, indent, last.Playing));
             StackPanel buttons = new StackPanel();
             buttons.Orientation = Orientation.Horizontal;
             buttons.Margin = new Thickness(Align == "Left" ? style.Size * 0.6 : 0, style.Size * 0.25, 0, 0);
@@ -188,7 +191,8 @@ namespace ClockWidget
         }
     }
 
-    // 받은 너비를 채우는 한 줄 글자 칸. 글자가 들어가면 정렬대로 놓고, 넘치면 2초 멈췄다가 흘러가고 처음으로 이어짐
+    // 받은 너비를 채우는 한 줄 글자 칸. 글자가 들어가면 정렬대로 놓고, 넘치면 2초 멈췄다가 흘러가고 처음으로 이어짐.
+    // 화면에 보이지 않거나(위젯·칸이 숨음) 멈춤(일시 정지)이면 움직이지 않음
     class Marquee : Canvas
     {
         readonly FrameworkElement first, second;
@@ -196,12 +200,14 @@ namespace ClockWidget
         readonly TranslateTransform move = new TranslateTransform();
         readonly double textWidth, gap, speed, indent;
         readonly string align;
+        readonly bool moving;
         double laidOut = -1;
+        bool stopped;
 
-        public Marquee(FrameworkElement a, FrameworkElement b, double minWidth, double opacity, string align, double indent)
+        public Marquee(FrameworkElement a, FrameworkElement b, double minWidth, double opacity, string align, double indent, bool moving)
         {
             first = a; second = b;
-            this.align = align; this.indent = indent;
+            this.align = align; this.indent = indent; this.moving = moving;
             a.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             textWidth = a.DesiredSize.Width;
             double h = a.DesiredSize.Height;
@@ -217,6 +223,23 @@ namespace ClockWidget
             row.Children.Add(b);
             row.RenderTransform = move;
             Children.Add(row);
+            IsVisibleChanged += delegate { if (laidOut >= 0) Layout(laidOut); };
+        }
+
+        // 흘러가는 중인지(시험용)
+        public bool Animating { get { return move.HasAnimatedProperties; } }
+
+        // 더는 쓰지 않는 칸. 움직임을 멈추고 다시 시작하지 않음
+        public void Stop()
+        {
+            stopped = true;
+            Halt();
+        }
+
+        void Halt()
+        {
+            move.BeginAnimation(TranslateTransform.XProperty, null);
+            move.X = 0;
         }
 
         protected override Size ArrangeOverride(Size size)
@@ -231,8 +254,7 @@ namespace ClockWidget
             double room = width - indent;
             if (textWidth <= room)
             {
-                move.BeginAnimation(TranslateTransform.XProperty, null);
-                move.X = 0;
+                Halt();
                 second.Visibility = Visibility.Collapsed;
                 first.Margin = new Thickness(0);
                 OpacityMask = null;
@@ -251,6 +273,8 @@ namespace ClockWidget
             fade.GradientStops.Add(new GradientStop(Colors.Black, 0.9));
             fade.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
             OpacityMask = fade;
+            if (stopped || !moving || !IsVisible) { Halt(); return; }
+            if (move.HasAnimatedProperties) return;     // 이미 흘러가는 중이면 처음부터 다시 하지 않음
             double distance = textWidth + gap;
             DoubleAnimationUsingKeyFrames anim = new DoubleAnimationUsingKeyFrames();
             anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));

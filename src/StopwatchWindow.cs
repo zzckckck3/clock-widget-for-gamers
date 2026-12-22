@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace ClockWidget
@@ -92,6 +93,15 @@ namespace ClockWidget
             }
             else if (!show && win.IsVisible) win.Hide();
         }
+
+        // 프리셋을 적용했을 때 떠 있는 창도 저장된 자리로 옮김(숨어 있으면 다음에 뜰 때 놓임)
+        public void Replace()
+        {
+            if (win.IsVisible) Place();
+        }
+
+        // 창 핸들(아직 만들지 않았으면 IntPtr.Zero)
+        public IntPtr Handle { get { return new WindowInteropHelper(win).Handle; } }
 
         // 처음에는 위젯 오른쪽에 둠. 저장한 자리가 화면 밖이면 다시 둠
         void Place()

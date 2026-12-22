@@ -81,6 +81,25 @@ namespace ClockWidget
             T t = list[i]; list[i] = list[j]; list[j] = t;
         }
 
+        // 언어를 바꿨을 때 열려 있는 창을 같은 자리에 다시 만듦
+        public void ReloadEditors()
+        {
+            if (ddays != null)
+            {
+                double x = ddays.Left, y = ddays.Top, w = ddays.Width, h = ddays.Height;
+                ddays.Close();
+                ShowDDays();
+                ddays.Left = x; ddays.Top = y; ddays.Width = w; ddays.Height = h;
+            }
+            if (checks != null)
+            {
+                double x = checks.Left, y = checks.Top, w = checks.Width, h = checks.Height;
+                checks.Close();
+                ShowChecklist();
+                checks.Left = x; checks.Top = y; checks.Width = w; checks.Height = h;
+            }
+        }
+
         // ---------- D-day ----------
         public void ShowDDays()
         {

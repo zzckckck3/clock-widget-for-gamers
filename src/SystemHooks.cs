@@ -18,12 +18,15 @@ namespace ClockWidget
     // "Ctrl+Alt+C" 꼴로 저장. 다른 프로그램이 먼저 쓰고 있으면 등록에 실패함
     class Hotkeys
     {
-        const int WM_HOTKEY = 0x0312;
+        const int WM_HOTKEY = 0x0312, WM_TIMECHANGE = 0x001E;
         const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_WIN = 8, MOD_NOREPEAT = 0x4000;
 
         readonly Dictionary<int, Action> actions = new Dictionary<int, Action>();
         IntPtr handle;
         int nextId = 1;
+
+        // 윈도우 시각이나 시간대가 바뀌었을 때(모든 최상위 창에 알려 옴)
+        public Action TimeChanged;
 
         public void Attach(Window w)
         {
@@ -35,6 +38,7 @@ namespace ClockWidget
         {
             Action a;
             if (msg == WM_HOTKEY && actions.TryGetValue(wParam.ToInt32(), out a)) { handled = true; a(); }
+            else if (msg == WM_TIMECHANGE && TimeChanged != null) TimeChanged();
             return IntPtr.Zero;
         }
 
@@ -114,22 +118,64 @@ namespace ClockWidget
     // ---------- 전체 화면 프로그램 감지 ----------
     static class Fullscreen
     {
-        // 위젯이 있는 모니터를 앞쪽 창이 꽉 채우고 있는지
-        public static bool Covers(IntPtr own)
+        const int GWL_STYLE = -16;
+        const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000;
+
+        public static IntPtr Foreground { get { return GetForegroundWindow(); } }
+
+        // 작업 표시줄, 바탕 화면처럼 전체 화면 판단에서 빼는 창
+        public static bool IsShell(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return true;
+            string c = ClassOf(h);
+            return c == "Progman" || c == "WorkerW" || IsTaskbar(c);
+        }
+
+        // 트레이 아이콘을 누르면 잠깐 앞으로 오는 작업 표시줄 창
+        public static bool IsTaskbar(IntPtr h) { return h != IntPtr.Zero && IsTaskbar(ClassOf(h)); }
+
+        static bool IsTaskbar(string c)
+        {
+            return c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "NotifyIconOverflowWindow" ||
+                   c == "TopLevelWindowForOverflowXamlIsland";
+        }
+
+        static string ClassOf(IntPtr h)
+        {
+            StringBuilder cls = new StringBuilder(64);
+            GetClassName(h, cls, cls.Capacity);
+            return cls.ToString();
+        }
+
+        // 위젯이 있는 모니터를 앞쪽 창이 꽉 채우고 있으면 그 창, 아니면 IntPtr.Zero
+        public static IntPtr Covering(IntPtr own)
         {
             IntPtr fg = GetForegroundWindow();
-            if (fg == IntPtr.Zero || fg == own) return false;
-            StringBuilder cls = new StringBuilder(64);
-            GetClassName(fg, cls, cls.Capacity);
-            string c = cls.ToString();
-            if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return false;
+            if (fg == IntPtr.Zero || fg == own || IsShell(fg)) return IntPtr.Zero;
             IntPtr monitor = MonitorFromWindow(fg, 2);
-            if (monitor != MonitorFromWindow(own, 2)) return false;
+            if (monitor != MonitorFromWindow(own, 2)) return IntPtr.Zero;
             MONITORINFO mi = new MONITORINFO();
             mi.Size = Marshal.SizeOf(typeof(MONITORINFO));
             RECT r;
-            if (!GetMonitorInfo(monitor, ref mi) || !GetWindowRect(fg, out r)) return false;
-            return r.Left <= mi.Monitor.Left && r.Top <= mi.Monitor.Top && r.Right >= mi.Monitor.Right && r.Bottom >= mi.Monitor.Bottom;
+            if (!GetMonitorInfo(monitor, ref mi) || !GetWindowRect(fg, out r)) return IntPtr.Zero;
+            bool full = IsFullscreen(r.Left, r.Top, r.Right, r.Bottom, mi.Monitor.Left, mi.Monitor.Top, mi.Monitor.Right, mi.Monitor.Bottom,
+                                     GetWindowLong(fg, GWL_STYLE), IsZoomed(fg));
+            return full ? fg : IntPtr.Zero;
+        }
+
+        public static bool Covers(IntPtr own) { return Covering(own) != IntPtr.Zero; }
+
+        // 창 자리와 모양만으로 판단(시험할 수 있게 따로 둠).
+        // 제목 표시줄이나 크기 조절 테두리가 있는 창은 최대화하면 보이지 않는 테두리만큼 모니터보다 커서
+        // (작업 표시줄 자동 숨기기, 작업 표시줄 없는 모니터) 전체 화면처럼 보이므로 뺌.
+        // 테두리 없는 창(보더리스 전체 화면, 전체 화면 게임)은 최대화 상태여도 모니터를 덮으면 전체 화면
+        public static bool IsFullscreen(int left, int top, int right, int bottom,
+                                        int monLeft, int monTop, int monRight, int monBottom, int style, bool zoomed)
+        {
+            if ((style & WS_CAPTION) == WS_CAPTION || (style & WS_THICKFRAME) != 0) return false;
+            // 최대화한 창이 모니터보다 크면 테두리가 바깥에 숨은 보통 창
+            if (zoomed && (left < monLeft || top < monTop || right > monRight || bottom > monBottom)) return false;
+            return left <= monLeft && top <= monTop && right >= monRight && bottom >= monBottom;
         }
 
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
@@ -139,6 +185,8 @@ namespace ClockWidget
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     }
 
     // ---------- 새 버전 알림 ----------

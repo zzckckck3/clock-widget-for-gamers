@@ -65,6 +65,7 @@ namespace ClockWidget
         double offX, offY;
         int lastMinute = -1, presetIndex = -1;
         bool autoHidden, autoTop, updateShown;
+        IntPtr lastFullWindow, keepShownOver;   // 마지막으로 위젯을 덮은 전체 화면 창, 사용자가 그 위에 직접 꺼낸 창
         DateTime nextFullCheck = DateTime.MinValue;
 
         public ClockController(Application app)
@@ -221,6 +222,7 @@ namespace ClockWidget
             blocks.Children.Add(Check(L.T("바로가기 칸"), cfg.ShowShortcuts, delegate { cfg.ShowShortcuts = !cfg.ShowShortcuts; }));
             blocks.Children.Add(Check(L.T("시스템 사용량"), cfg.ShowSystem, delegate { cfg.ShowSystem = !cfg.ShowSystem; }));
             blocks.Children.Add(null);
+            blocks.Children.Add(Check(L.T("아날로그 시계"), cfg.ShowAnalog, delegate { cfg.ShowAnalog = !cfg.ShowAnalog; }));
             blocks.Children.Add(Check(L.T("달력"), cfg.ShowCalendar, delegate { cfg.ShowCalendar = !cfg.ShowCalendar; }));
             blocks.Children.Add(Check(L.T("D-day"), cfg.ShowDDay, delegate { cfg.ShowDDay = !cfg.ShowDDay; }));
             blocks.Children.Add(Check(L.T("체크리스트"), cfg.ShowChecklist, delegate { cfg.ShowChecklist = !cfg.ShowChecklist; }));
@@ -297,6 +299,7 @@ namespace ClockWidget
             shortcuts.ReloadEditor();
             alarms.ReloadEditor();
             presets.ReloadEditor();
+            lists.ReloadEditors();
             cfg.Dirty = true;
         }
 
@@ -423,13 +426,6 @@ namespace ClockWidget
             SyncGridHosts();
         }
 
-        // 디지털 시계와 아날로그 시계를 바꿈
-        void ToggleAnalog()
-        {
-            if (cfg.ShowAnalog) { cfg.ShowAnalog = false; cfg.ShowTime = true; }
-            else { cfg.ShowAnalog = true; cfg.ShowTime = false; }
-        }
-
         // ---------- 프리셋 ----------
         Dictionary<string, object> CaptureState()
         {
@@ -447,6 +443,7 @@ namespace ClockWidget
             UpdatePhoto();
             UpdateMode();
             style.Sync();
+            watchWindow.Replace();  // 떠 있는 스톱워치 창도 프리셋의 자리로 옮김
             weather.Refresh();      // 프리셋마다 날씨 지역이 다를 수 있음
             cfg.DeleteUnusedFiles(before);     // 어느 프리셋에도 저장하지 않은 사진 등은 정리
             cfg.Dirty = true;
@@ -505,6 +502,8 @@ namespace ClockWidget
         public void ShowClock()
         {
             autoHidden = false;
+            // 전체 화면 프로그램 위에서 직접 꺼냈으면, 앞쪽 창이 바뀔 때까지 다시 숨기지 않음
+            keepShownOver = lastFullWindow;
             if (!window.IsVisible) window.Show();
             RestoreAnchor();
             // 다른 창 뒤에 있으면 앞으로 꺼냄
@@ -515,7 +514,7 @@ namespace ClockWidget
         void ToggleClock()
         {
             autoHidden = false;
-            if (window.IsVisible) window.Hide(); else ShowClock();
+            if (window.IsVisible) { keepShownOver = IntPtr.Zero; window.Hide(); } else ShowClock();
         }
 
         // ---------- 단축키 / 전체 화면 / 새 버전 ----------
@@ -545,9 +544,19 @@ namespace ClockWidget
         {
             IntPtr own = new WindowInteropHelper(window).Handle;
             if (own == IntPtr.Zero) return;
-            bool full = cfg.FullscreenMode != "None" && Fullscreen.Covers(own);
-            if (full && cfg.FullscreenMode == "Hide" && window.IsVisible) { autoHidden = true; window.Hide(); }
-            else if (autoHidden && (!full || cfg.FullscreenMode != "Hide")) { autoHidden = false; window.Show(); RestoreAnchor(); }
+            IntPtr fg = Fullscreen.Foreground;
+            IntPtr cover = cfg.FullscreenMode != "None" ? Fullscreen.Covering(own) : IntPtr.Zero;
+            // 작업 표시줄(트레이를 누를 때)이나 위젯 자신, 스톱워치 창이 잠깐 앞에 온 것은 앞쪽 창이 바뀐 것으로 보지 않음
+            bool passing = fg == IntPtr.Zero || fg == own || fg == watchWindow.Handle || Fullscreen.IsTaskbar(fg);
+            if (!passing)
+            {
+                lastFullWindow = cover;
+                if (keepShownOver != IntPtr.Zero && fg != keepShownOver) keepShownOver = IntPtr.Zero;
+            }
+            bool full = cover != IntPtr.Zero;
+            bool hide = full && cfg.FullscreenMode == "Hide" && cover != keepShownOver;
+            if (hide && window.IsVisible) { autoHidden = true; window.Hide(); }
+            else if (autoHidden && !hide) { autoHidden = false; window.Show(); RestoreAnchor(); }
             bool top = full && cfg.FullscreenMode == "Top" && window.IsVisible;
             // 맨 위 창들 사이에서도 앞으로 오게 다시 올림(창을 활성화하지는 않음)
             if (top) SetWindowPos(own, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
@@ -799,6 +808,7 @@ namespace ClockWidget
                 // 작업 표시줄과 Alt+Tab 목록에 나오지 않게 함
                 IntPtr h = new WindowInteropHelper(window).Handle;
                 SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+                hotkeys.TimeChanged = delegate { window.Dispatcher.BeginInvoke(new Action(OnTimeChanged)); };
                 hotkeys.Attach(window);
                 ApplyHotkeys();
             };
@@ -960,6 +970,24 @@ namespace ClockWidget
             alarmText.Text = cfg.Vertical ? next.Replace("  ", "\n") : next;
             alarmText.Visibility = next != "" && cfg.ShowAlarm ? Visibility.Visible : Visibility.Collapsed;
             tray.Text = next != "" ? L.T("게이머용 시계 위젯") + "\n" + next : L.T("게이머용 시계 위젯");
+        }
+
+        // 윈도우 시각이나 시간대가 바뀌면 .NET이 기억해 둔 시간대를 버리고 시각에 딸린 표시를 모두 다시 계산
+        public void OnTimeChanged()
+        {
+            TimeZoneInfo.ClearCachedData();
+            CultureInfo.CurrentCulture.ClearCachedData();
+            DateTime now = DateTime.Now;
+            lastMinute = now.Minute;
+            nextFullCheck = DateTime.MinValue;      // 시각이 뒤로 가도 전체 화면 확인이 멈추지 않게
+            if (updater.NextCheck > now.AddHours(12)) updater.NextCheck = now.AddHours(12);
+            UpdateClock();
+            calendar.Tick(now);
+            ddayView.Tick(now);
+            checklist.Tick(now);
+            // alarms.TimeChanged();
+            UpdateAlarmText();
+            SyncGridHosts();
         }
 
         void OnTick()

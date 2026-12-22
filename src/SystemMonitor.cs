@@ -10,6 +10,7 @@ namespace ClockWidget
     {
         public double? Cpu, Ram, Gpu, GpuTemp, PcTemp, Vram, NetDown, NetUp;
         public double RamUsedGb, RamTotalGb, VramUsedGb, VramTotalGb;
+        public int Items;       // 이번에 읽으려 한 항목(SystemMonitor.Gpu 등)
     }
 
     // CPU, 메모리, GPU 사용량과 온도를 따로 도는 스레드에서 읽음. 관리자 권한이 필요 없는 방법만 사용
@@ -17,15 +18,25 @@ namespace ClockWidget
     {
         const int IntervalMs = 2000;
 
+        // 읽을 항목(Want). CPU와 RAM은 가벼워서 늘 읽음
+        public const int Gpu = 1, GpuTemp = 2, PcTemp = 4, Vram = 8, Net = 16, All = 31;
+
         readonly Action<SystemSample> report;
         readonly ManualResetEvent active = new ManualResetEvent(false);
         Thread thread;
 
-        IntPtr query, gpuCounter, preciseCounter, zoneCounter, vramCounter, downCounter, upCounter;
+        // 항목마다 따로 묶어서, 끈 항목은 모으지도 않음("GPU Engine(*)"은 특히 무거움)
+        IntPtr gpuQuery, zoneQuery, vramQuery, netQuery;
+        IntPtr gpuCounter, preciseCounter, zoneCounter, vramCounter, downCounter, upCounter;
+        int collected;      // 지난번에 모은 묶음
+        volatile int wanted = All;
         double vramTotal = -1;
         ulong lastIdle, lastTotal;
 
         public SystemMonitor(Action<SystemSample> report) { this.report = report; }
+
+        // 화면 스레드에서 부름. 다음 읽기부터 반영됨
+        public void Want(int items) { wanted = items; }
 
         // 화면에 보일 때만 읽음
         public bool Active
@@ -46,27 +57,43 @@ namespace ClockWidget
 
         void Loop()
         {
-            try { OpenCounters(); } catch (Exception) { query = IntPtr.Zero; }
+            try { OpenCounters(); } catch (Exception) { }
             ReadCpu();
             Thread.Sleep(500);
             while (true)
             {
                 active.WaitOne();
+                int want = wanted;
                 SystemSample s = new SystemSample();
+                s.Items = want;
                 s.Cpu = Try(ReadCpu);
                 try { ReadRam(s); } catch (Exception) { }
-                if (query != IntPtr.Zero && PdhCollectQueryData(query) == 0)
+                // 초당 값(GPU 사용량, 네트워크)은 두 번 모아야 나오므로, 쉬던 묶음을 다시 켜면 잠깐 사이를 두고 한 번 더 모음
+                int fresh = want & ~collected & (Gpu | Net);
+                if (fresh != 0)
                 {
-                    s.Gpu = Try(ReadGpu);
-                    s.PcTemp = Try(ReadZones);
-                    try { ReadVram(s); } catch (Exception) { }
+                    if ((fresh & Gpu) != 0) Collect(gpuQuery);
+                    if ((fresh & Net) != 0) Collect(netQuery);
+                    Thread.Sleep(250);
+                }
+                if ((want & Gpu) != 0 && Collect(gpuQuery)) s.Gpu = Try(ReadGpu);
+                if ((want & PcTemp) != 0 && Collect(zoneQuery)) s.PcTemp = Try(ReadZones);
+                if ((want & Vram) != 0 && Collect(vramQuery)) { try { ReadVram(s); } catch (Exception) { } }
+                if ((want & Net) != 0 && Collect(netQuery))
+                {
                     s.NetDown = Try(delegate { return Busiest(downCounter); });
                     s.NetUp = Try(delegate { return Busiest(upCounter); });
                 }
-                s.GpuTemp = Try(ReadGpuTemperature);
+                if ((want & GpuTemp) != 0) s.GpuTemp = Try(ReadGpuTemperature);
+                collected = want;
                 report(s);
                 Thread.Sleep(IntervalMs);
             }
+        }
+
+        static bool Collect(IntPtr query)
+        {
+            return query != IntPtr.Zero && PdhCollectQueryData(query) == 0;
         }
 
         static double? Try(Func<double?> read)
@@ -102,15 +129,28 @@ namespace ClockWidget
         // ---------- 성능 카운터(GPU 사용량, 온도 센서) ----------
         void OpenCounters()
         {
-            if (PdhOpenQuery(null, IntPtr.Zero, out query) != 0) { query = IntPtr.Zero; return; }
             // 영어 이름으로 등록하면 한국어 윈도우에서도 동작함
-            if (PdhAddEnglishCounter(query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out gpuCounter) != 0) gpuCounter = IntPtr.Zero;
-            if (PdhAddEnglishCounter(query, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out preciseCounter) != 0) preciseCounter = IntPtr.Zero;
-            if (PdhAddEnglishCounter(query, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out zoneCounter) != 0) zoneCounter = IntPtr.Zero;
-            if (PdhAddEnglishCounter(query, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out vramCounter) != 0) vramCounter = IntPtr.Zero;
-            if (PdhAddEnglishCounter(query, @"\Network Interface(*)\Bytes Received/sec", IntPtr.Zero, out downCounter) != 0) downCounter = IntPtr.Zero;
-            if (PdhAddEnglishCounter(query, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out upCounter) != 0) upCounter = IntPtr.Zero;
-            PdhCollectQueryData(query);
+            gpuQuery = Open(out gpuCounter, @"\GPU Engine(*)\Utilization Percentage");
+            zoneQuery = Open(out preciseCounter, @"\Thermal Zone Information(*)\High Precision Temperature");
+            if (zoneQuery != IntPtr.Zero && PdhAddEnglishCounter(zoneQuery, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out zoneCounter) != 0) zoneCounter = IntPtr.Zero;
+            vramQuery = Open(out vramCounter, @"\GPU Adapter Memory(*)\Dedicated Usage");
+            netQuery = Open(out downCounter, @"\Network Interface(*)\Bytes Received/sec");
+            if (netQuery != IntPtr.Zero && PdhAddEnglishCounter(netQuery, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out upCounter) != 0) upCounter = IntPtr.Zero;
+            // 켜 둔 묶음만 한 번 모아 둠(첫 읽기부터 초당 값이 나오게)
+            int want = wanted;
+            if ((want & Gpu) != 0) Collect(gpuQuery);
+            if ((want & Net) != 0) Collect(netQuery);
+            collected = want;
+        }
+
+        // 카운터 하나로 묶음을 엶. 실패하면 IntPtr.Zero
+        static IntPtr Open(out IntPtr counter, string path)
+        {
+            IntPtr q;
+            counter = IntPtr.Zero;
+            if (PdhOpenQuery(null, IntPtr.Zero, out q) != 0) return IntPtr.Zero;
+            if (PdhAddEnglishCounter(q, path, IntPtr.Zero, out counter) != 0) counter = IntPtr.Zero;
+            return q;
         }
 
         // 작업 관리자처럼 엔진별로 합한 뒤 가장 바쁜 엔진을 씀
