@@ -410,8 +410,13 @@ namespace ClockWidget
             if (!FontFiles.IsCustom(source)) return;
             FontItem item = Find<ComboBox>("Font").SelectedItem as FontItem;
             string name = item != null ? item.Name : source;
-            if (MessageBox.Show(win, string.Format(L.T("'{0}' 글꼴을 위젯에서 제거할까요?\n이 글꼴을 쓰던 글자는 기본 글꼴로 바뀝니다."), name),
-                L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            string ask = string.Format(L.T("'{0}' 글꼴을 위젯에서 제거할까요?\n이 글꼴을 쓰던 글자는 기본 글꼴로 바뀝니다."), name);
+            // 프리셋이 이 글꼴을 쓰면 알림. 지우면 그 프리셋을 불러올 때 기본 글꼴로 보임
+            List<string> presets = cfg.PresetsUsingFont(FontFiles.LocationOf(source));
+            if (presets.Count > 0)
+                ask += "\n\n" + string.Format(L.T("이 글꼴을 쓰는 프리셋이 있습니다: {0}\n지우면 이 프리셋을 불러올 때 기본 글꼴로 보입니다."), string.Join(", ", presets.ToArray()));
+            if (MessageBox.Show(win, ask, L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo,
+                presets.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (!FontFiles.Remove(source))
             {
                 Program.ShowMessage(L.T("글꼴 파일을 지우지 못했습니다. 위젯을 다시 시작한 뒤 해 보세요."));

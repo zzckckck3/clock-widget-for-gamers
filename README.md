@@ -26,7 +26,7 @@ A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with
 - **Alarms**: multiple alarms, weekly repeat, notes, 5-minute snooze
 - **Hotkeys**: show/hide the clock, open settings, start/stop the stopwatch, next preset
 - **Full-screen apps**: optionally hide the widget or keep it on top while a game fills the screen
-- **Presets**: save the whole look (position, size, photo, colors, text, shortcuts, layout) under a name and switch between them
+- **Presets**: save the whole look (position, size, layout, photo, colors, text, shortcuts, weather location and all display options) under a name and switch between them. Alarms, checklist, D-days, language, hotkeys, full-screen behavior and the update check stay the same across presets
 - **Text styling**: font (including font files you add without installing them), weight, size, color, outline and offset for each kind of text; font search
 - **Look**: background color and transparency, background photo with color overlay, widget border and corners, 12 pastel themes
 - **Typing values**: every slider also has a box where you can type the number

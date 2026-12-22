@@ -9,7 +9,7 @@
         <Button x:Name="Save" DockPanel.Dock="Right" Content="저장" Padding="18,5" Margin="8,0,0,0" IsDefault="True"/>
         <TextBox x:Name="NewName" VerticalContentAlignment="Center"/>
       </DockPanel>
-      <TextBlock Text="시계 위치·크기, 바탕 사진, 색, 글자, 바로가기, 기능 칸 배치를 저장합니다. 알람과 언어는 바꾸지 않습니다." FontSize="12" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,6,0,0"/>
+      <TextBlock Text="시계 위치·크기, 배치, 바탕 사진, 색, 글자, 바로가기, 날씨 지역과 모든 표시 설정을 저장합니다. 알람, 체크리스트, D-day, 언어, 단축키, 전체 화면 동작, 업데이트 확인은 바꾸지 않습니다." FontSize="12" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,6,0,0"/>
       <Border Height="1" Background="#DDDFE5" Margin="0,12,0,10"/>
       <TextBlock Text="목록" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
       <TextBlock x:Name="Empty" Text="등록된 프리셋이 없습니다." Foreground="#6B7280"/>

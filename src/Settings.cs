@@ -151,7 +151,7 @@ namespace ClockWidget
         }
     }
 
-    // 저장해 둔 위젯 상태 하나. Data는 settings.json과 같은 꼴(알람, 언어 제외)
+    // 저장해 둔 위젯 상태 하나. Data는 settings.json과 같은 꼴(알람, D-day, 체크리스트, 프리셋, 언어·단축키 등 NotInPreset 값 제외)
     class Preset
     {
         public string Id = Guid.NewGuid().ToString("N");
@@ -284,14 +284,51 @@ namespace ClockWidget
 
         public static string AmPm(DateTime t) { return t.Hour < 12 ? (L.English ? "AM" : "오전") : (L.English ? "PM" : "오후"); }
 
-        public static Settings Load()
+        public static Settings Load() { return LoadFrom(FilePath); }
+
+        static JavaScriptSerializer Json()
         {
-            Settings s = new Settings();
+            JavaScriptSerializer j = new JavaScriptSerializer();
+            j.MaxJsonLength = int.MaxValue;     // 기본 2MB를 넘는 설정(프리셋이 많을 때)도 읽고 씀
+            return j;
+        }
+
+        // 파일 하나를 읽음. 없거나 읽을 수 없으면 null
+        static Dictionary<string, object> ReadFile(string path, out bool broken)
+        {
+            broken = false;
+            if (!File.Exists(path)) return null;
             try
             {
-                if (!File.Exists(FilePath)) return s;
-                Dictionary<string, object> d =
-                    new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath));
+                Dictionary<string, object> d = Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(path));
+                if (d != null) return d;
+            }
+            catch (Exception) { }
+            broken = true;
+            return null;
+        }
+
+        // 설정 파일을 읽음. 손상된 파일은 settings.json.broken-날짜로 이름을 바꿔 남기고 백업(.bak)을 읽음.
+        // 손상된 파일을 그대로 두면 다음 저장이 하나뿐인 사본을 덮어씀
+        internal static Settings LoadFrom(string path)
+        {
+            Settings s = new Settings();
+            bool broken, bakBroken;
+            Dictionary<string, object> d = ReadFile(path, out broken);
+            if (broken)
+            {
+                try { File.Move(path, path + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            if (d == null)
+            {
+                d = ReadFile(path + ".bak", out bakBroken);
+                if (d != null) s.Dirty = true;      // 백업에서 되살렸으면 바로 settings.json을 다시 씀
+            }
+            if (d == null) return s;
+            try
+            {
                 ReadFields(s, d);
                 if (!d.ContainsKey("Language")) s.Language = "ko";    // 언어 설정이 없던 이전 버전은 한국어였음
                 s.KeepOldSystemColumns(d);
@@ -325,7 +362,7 @@ namespace ClockWidget
                     }
                 }
             }
-            catch (Exception) { /* 설정 파일이 손상되었으면 읽은 데까지만 사용 */ }
+            catch (Exception) { /* 값이 이상하면 읽은 데까지만 사용 */ }
             return s;
         }
 
@@ -354,11 +391,12 @@ namespace ClockWidget
         }
 
         // ---------- 프리셋 ----------
-        // 지금 상태를 프리셋으로 담음. 알람과 언어는 넣지 않음
+        // 지금 상태를 프리셋으로 담음. 알람, D-day, 체크리스트(모든 프리셋이 함께 씀)와 NotInPreset 값은 넣지 않음
         public Dictionary<string, object> Snapshot()
         {
             Dictionary<string, object> d = Write();
             foreach (string k in NotInPreset) d.Remove(k);
+            d.Remove("DDays"); d.Remove("Checklist");
             return d;
         }
 
@@ -383,7 +421,27 @@ namespace ClockWidget
                 ReadStyles(this, d);
             }
             ReadShortcuts(this, d);
-            ReadLists(this, d);
+            // D-day와 체크리스트는 프리셋과 상관없이 하나. 예전에 이 목록을 담아 둔 프리셋이어도 지금 목록을 지킴
+        }
+
+        // 이 글꼴(추가한 글꼴의 파일·폴더 위치)을 쓰는 프리셋 이름
+        public List<string> PresetsUsingFont(string location)
+        {
+            List<string> names = new List<string>();
+            if (location == null) return names;
+            foreach (Preset p in Presets)
+            {
+                object o;
+                Dictionary<string, object> styles = p.Data.TryGetValue("Styles", out o) ? o as Dictionary<string, object> : null;
+                if (styles == null) continue;
+                foreach (object v in styles.Values)
+                {
+                    Dictionary<string, object> st = v as Dictionary<string, object>;
+                    string font = st != null ? Get(st, "Font", "") : "";
+                    if (font != "" && FontFiles.LocationOf(font) == location) { names.Add(p.Name); break; }
+                }
+            }
+            return names;
         }
 
         // 이전 버전은 세로 모드나 왼쪽·오른쪽 배치에서 시스템 사용량을 한 줄에 하나만 보였음. 보이던 모양을 지킴
@@ -522,7 +580,7 @@ namespace ClockWidget
             return d;
         }
 
-        // D-day와 체크리스트. 목록이 들어 있을 때만 바꿈(이 목록이 없던 예전 프리셋은 지금 목록을 지킴)
+        // D-day와 체크리스트(settings.json에서만 읽음. 프리셋에는 담지 않음). 목록이 들어 있을 때만 바꿈
         static void ReadLists(Settings s, Dictionary<string, object> d)
         {
             if (d.ContainsKey("DDays"))
@@ -558,9 +616,12 @@ namespace ClockWidget
             }
         }
 
-        public void Save()
+        public void Save() { SaveTo(FilePath); }
+
+        // 임시 파일에 쓴 뒤 한 번에 바꿔 끼움(이전 파일은 .bak으로 남김). 저장하다 꺼져도 설정 파일이 반만 쓰이지 않음.
+        // 저장하지 못하면 Dirty를 그대로 두어 다음에 다시 시도
+        internal void SaveTo(string path)
         {
-            Dirty = false;
             List<object> alarms = new List<object>();
             foreach (Alarm a in Alarms)
             {
@@ -578,13 +639,26 @@ namespace ClockWidget
             }
             Dictionary<string, object> d = Write();
             d["Alarms"] = alarms; d["Presets"] = presets;
+            string json;
+            try { json = Json().Serialize(d); }
+            catch (Exception) { return; }   // 저장할 수 없는 값이 있으면 지금 파일을 건드리지 않음
             try
             {
-                Directory.CreateDirectory(Folder);
-                string temp = FilePath + ".tmp";
-                File.WriteAllText(temp, new JavaScriptSerializer().Serialize(d));
-                File.Copy(temp, FilePath, true);
-                File.Delete(temp);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string temp = path + ".tmp";
+                File.WriteAllText(temp, json);
+                if (File.Exists(path))
+                {
+                    try { File.Replace(temp, path, path + ".bak"); }
+                    catch (IOException)
+                    {
+                        // 바꿔 끼우기를 지원하지 않는 곳(일부 네트워크·FAT 드라이브)이면 덮어씀
+                        File.Copy(temp, path, true);
+                        File.Delete(temp);
+                    }
+                }
+                else File.Move(temp, path);
+                Dirty = false;
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

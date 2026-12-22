@@ -194,8 +194,9 @@ namespace ClockWidget
                     a.Key = key;
                     a.Row = int.Parse(n[0], CultureInfo.InvariantCulture);
                     a.Col = int.Parse(n[1], CultureInfo.InvariantCulture);
-                    a.RowSpan = Math.Max(1, int.Parse(n[2], CultureInfo.InvariantCulture));
-                    a.ColSpan = Math.Max(1, int.Parse(n[3], CultureInfo.InvariantCulture));
+                    a.RowSpan = Math.Max(1, Math.Min(Max, int.Parse(n[2], CultureInfo.InvariantCulture)));
+                    a.ColSpan = Math.Max(1, Math.Min(Max, int.Parse(n[3], CultureInfo.InvariantCulture)));
+                    if (a.Row < 0 || a.Col < 0) continue;   // 잘못된 자리는 버림(위젯이 빈 칸에 다시 넣을 수 있음)
                     if (n.Length > 4 && (n[4] == "Left" || n[4] == "Right" || n[4] == "Center")) a.Align = n[4];
                     if (n.Length > 12 && (n[5] == "box" || n[5] == "nobox"))
                     {
@@ -211,6 +212,16 @@ namespace ClockWidget
                     if (g.Find(key) == null) g.Areas.Add(a);
                 }
                 g.Resize(g.Rows, g.Cols);
+                // 앞의 영역과 겹치는 영역은 버림(한 칸에 블록 둘이 겹쳐 보이지 않게)
+                List<GridArea> kept = new List<GridArea>();
+                foreach (GridArea a in g.Areas)
+                {
+                    bool overlap = false;
+                    foreach (GridArea k in kept) if (k.Overlaps(a.Row, a.Col, a.RowSpan, a.ColSpan)) { overlap = true; break; }
+                    if (!overlap) kept.Add(a);
+                }
+                g.Areas.Clear();
+                g.Areas.AddRange(kept);
                 return g;
             }
             catch (FormatException) { return null; }

@@ -241,7 +241,6 @@ namespace ClockWidget
             { "프리셋 관리...", "Manage presets..." },
             { "현재 상태 저장", "Save current layout" },
             { "저장", "Save" },
-            { "시계 위치·크기, 바탕 사진, 색, 글자, 바로가기, 기능 칸 배치를 저장합니다. 알람과 언어는 바꾸지 않습니다.", "Saves the clock's position and size, background photo, colors, text, shortcuts and panel layout. Alarms and language are left as they are." },
             { "등록된 프리셋이 없습니다.", "No presets yet." },
             { "적용", "Apply" },
             { "덮어쓰기", "Overwrite" },
@@ -452,6 +451,9 @@ namespace ClockWidget
             { "바로가기 칸 안쪽 여백", "Shortcut tile padding" },
             { "영역 하나의 안쪽 여백은 그 영역의 테두리·배경에서 정합니다.", "Padding inside a single area is set in that area's Border & background." },
             { "곡 제목 칸은 배치 영역의 너비를 채우고, 이 너비보다 좁아지지 않습니다. 곡이 바뀌어도 너비는 그대로이고, 칸보다 긴 제목만 옆으로 흘러갑니다.", "The song title area fills its layout area and is never narrower than this. Its width stays the same when the song changes; only titles that don't fit scroll sideways." },
+            { "시계 위치·크기, 배치, 바탕 사진, 색, 글자, 바로가기, 날씨 지역과 모든 표시 설정을 저장합니다. 알람, 체크리스트, D-day, 언어, 단축키, 전체 화면 동작, 업데이트 확인은 바꾸지 않습니다.", "Saves the clock's position and size, layout, background photo, colors, text, shortcuts, weather location and all display options. Alarms, checklist, D-days, language, hotkeys, full-screen behavior and the update check are left as they are." },
+            { "이 글꼴을 쓰는 프리셋이 있습니다: {0}\n지우면 이 프리셋을 불러올 때 기본 글꼴로 보입니다.", "These presets use this font: {0}\nIf you remove it, they will show the default font when loaded." },
+            { "행이나 열을 줄이면 이 블록이 배치에서 빠집니다: {0}\n계속할까요? 다시 늘리면 같은 자리에 돌아옵니다.", "Reducing rows or columns removes these blocks from the layout: {0}\nContinue? They come back to the same place if you add the rows or columns again." },
         };
     }
 }

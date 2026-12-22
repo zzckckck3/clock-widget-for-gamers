@@ -43,6 +43,7 @@ namespace ClockWidget
         public void Sync()
         {
             if (canvas == null) return;
+            if (cfg.GridAreas != lastWritten) trimmed.Clear();     // 다른 곳(프리셋 등)에서 배치가 바뀌면 줄이기 전 기억은 버림
             Load();
             Refresh();
             foreach (Action a in spacingSyncs) a();
@@ -51,10 +52,73 @@ namespace ClockWidget
         void Changed()
         {
             cfg.GridAreas = spec.ToString();
+            lastWritten = cfg.GridAreas;
             cfg.Dirty = true;
             hooks.Layout();
             Load();     // 위젯이 빠진 블록을 빈 칸에 넣었을 수도 있음
+            lastWritten = cfg.GridAreas;
             Refresh();
+        }
+
+        // ---------- 행·열 수 바꾸기 ----------
+        // 행·열을 줄여 격자 밖으로 나가거나 잘린 영역(줄이기 전 모양과 테두리·배경 그대로).
+        // 다시 늘려 들어갈 자리가 비어 있으면 되살림. 설정 창이 떠 있는 동안만 기억
+        readonly List<GridArea> trimmed = new List<GridArea>();
+        string lastWritten;
+
+        static GridArea Clone(GridArea a)
+        {
+            GridArea n = new GridArea();
+            n.CopyStyle(a);
+            n.Key = a.Key; n.Row = a.Row; n.Col = a.Col; n.RowSpan = a.RowSpan; n.ColSpan = a.ColSpan;
+            return n;
+        }
+
+        void Forget(string key) { trimmed.RemoveAll(delegate(GridArea t) { return t.Key == key; }); }
+
+        // 줄이면 빠지는 블록이 있으면 먼저 물어봄. 아니요면 콤보 상자를 되돌림
+        void ResizeTo(int rows, int cols)
+        {
+            List<string> lost = new List<string>();
+            foreach (GridArea a in spec.Areas) if (a.Row >= rows || a.Col >= cols) lost.Add(GridSpec.NameOf(a.Key));
+            if (lost.Count > 0 && MessageBox.Show(Window.GetWindow(canvas),
+                    string.Format(L.T("행이나 열을 줄이면 이 블록이 배치에서 빠집니다: {0}\n계속할까요? 다시 늘리면 같은 자리에 돌아옵니다."), string.Join(", ", lost.ToArray())),
+                    L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                Refresh();
+                return;
+            }
+            Resize(rows, cols);
+            Changed();
+        }
+
+        // 행·열 수를 바꾸고(줄일 때는 잘리는 영역을 기억) 늘린 자리에 기억해 둔 영역을 되살림
+        void Resize(int rows, int cols)
+        {
+            foreach (GridArea a in spec.Areas)
+            {
+                if (a.Row + a.RowSpan <= rows && a.Col + a.ColSpan <= cols) continue;
+                GridArea old = trimmed.Find(delegate(GridArea t) { return t.Key == a.Key; });
+                if (old != null && old.Row == a.Row && old.Col == a.Col) continue;   // 이미 더 큰 원래 모양을 기억함
+                Forget(a.Key);
+                trimmed.Add(Clone(a));
+            }
+            spec.Resize(rows, cols);
+            foreach (GridArea t in new List<GridArea>(trimmed))
+            {
+                GridArea cur = spec.Find(t.Key);
+                if (cur != null && (cur.Row != t.Row || cur.Col != t.Col)) { trimmed.Remove(t); continue; }   // 사용자가 다른 자리에 놓음
+                if (t.Row >= spec.Rows || t.Col >= spec.Cols) continue;      // 아직 밖
+                int rs = Math.Min(t.RowSpan, spec.Rows - t.Row), cs = Math.Min(t.ColSpan, spec.Cols - t.Col);
+                bool full = rs == t.RowSpan && cs == t.ColSpan;
+                if (cur != null && cur.RowSpan >= rs && cur.ColSpan >= cs) { if (full) trimmed.Remove(t); continue; }
+                bool free = true;
+                foreach (GridArea x in spec.Areas) if (x != cur && x.Overlaps(t.Row, t.Col, rs, cs)) { free = false; break; }
+                if (!free) continue;
+                if (cur == null) { cur = Clone(t); spec.Areas.Add(cur); }
+                cur.RowSpan = rs; cur.ColSpan = cs;
+                if (full) trimmed.Remove(t);
+            }
         }
 
         void Refresh()
@@ -121,20 +185,20 @@ namespace ClockWidget
             head.Margin = new Thickness(0, 0, 0, 6);
             p.Children.Add(head);
 
-            rowsBox = Count(delegate(int n) { spec.Resize(n, spec.Cols); Changed(); });
-            colsBox = Count(delegate(int n) { spec.Resize(spec.Rows, n); Changed(); });
+            rowsBox = Count(delegate(int n) { ResizeTo(n, spec.Cols); });
+            colsBox = Count(delegate(int n) { ResizeTo(spec.Rows, n); });
             Button reset = new Button();
             reset.Content = L.T("기본 배치");
             reset.Padding = new Thickness(14, 4, 14, 4);
             reset.Margin = new Thickness(24, 0, 0, 0);
             reset.ToolTip = L.T("지금 켜진 블록으로 격자를 처음부터 다시 만듭니다.");
-            reset.Click += delegate { spec = GridSpec.FromDocks(cfg); Changed(); };
+            reset.Click += delegate { spec = GridSpec.FromDocks(cfg); trimmed.Clear(); Changed(); };
             Button clear = new Button();
             clear.Content = L.T("배치 비우기");
             clear.Padding = new Thickness(14, 4, 14, 4);
             clear.Margin = new Thickness(8, 0, 0, 0);
             clear.ToolTip = L.T("격자에서 블록을 모두 뺍니다. 행과 열 수는 그대로입니다.");
-            clear.Click += delegate { spec.Areas.Clear(); Changed(); };
+            clear.Click += delegate { spec.Areas.Clear(); trimmed.Clear(); Changed(); };
             StackPanel top = new StackPanel();
             top.Orientation = Orientation.Horizontal;
             top.Margin = new Thickness(0, 2, 0, 12);
@@ -401,6 +465,7 @@ namespace ClockWidget
                     if (area == null) spec.Set(key, r, c, rs, cs);
                     else if (area.Key != key) Replace(area, key);
                     else return;
+                    Forget(key);
                     Changed();
                 };
                 m.Items.Add(i);
@@ -428,7 +493,7 @@ namespace ClockWidget
             m.Items.Add(box);
             MenuItem clear = new MenuItem();
             clear.Header = L.T("비우기");
-            clear.Click += delegate { spec.Areas.Remove(a); Changed(); };
+            clear.Click += delegate { spec.Areas.Remove(a); Forget(a.Key); Changed(); };
             m.Items.Add(clear);
             return m;
         }
