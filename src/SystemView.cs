@@ -87,7 +87,7 @@ namespace ClockWidget
             Dock dock;
             if (!Enum.TryParse(cfg.SystemDock, out dock)) dock = Dock.Bottom;
             DockPanel.SetDock(grid, dock);
-            double gap = cfg.Freeform ? 0 : 12;     // 자유 배치에서는 자리를 직접 정하므로 간격 없음
+            double gap = 0;     // 간격은 자동 배치 격자와 자유 배치가 정함
             grid.Margin = new Thickness(dock == Dock.Right ? gap : 0, dock == Dock.Bottom ? gap : 0,
                                         dock == Dock.Left ? gap : 0, dock == Dock.Top ? gap : 0);
             TextStyle style = cfg.Styles["System"];

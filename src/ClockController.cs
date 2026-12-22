@@ -57,6 +57,8 @@ namespace ClockWidget
         readonly WeatherView weather;
         readonly MediaView media;
         readonly StackPanel infoPanel = new StackPanel();
+        readonly Grid gridLayer = new Grid();       // 자동 배치 격자
+        const double GridGap = 16;
         readonly ListEditors lists;
         readonly Hotkeys hotkeys = new Hotkeys();
         readonly Updater updater = new Updater();
@@ -120,11 +122,19 @@ namespace ClockWidget
             media = new MediaView(cfg);
             // 달력, D-day 같은 칸을 모아 두는 자리(자동 배치)
             body.Children.Insert(body.Children.IndexOf(clockPanel), infoPanel);
+            infoPanel.Visibility = Visibility.Collapsed;
+            // 자동 배치 격자가 몸통을 채움. 시계도 격자의 한 영역
+            body.Children.Remove(clockPanel);
+            body.Children.Add(gridLayer);
+            gridLayer.Margin = new Thickness(-GridGap / 2);
 
             // 자유 배치용 판. 자동 배치에서는 숨겨 둠
             freeLayer.Visibility = Visibility.Collapsed;
-            body.Children.Insert(body.Children.IndexOf(clockPanel), freeLayer);
+            body.Children.Insert(body.Children.IndexOf(gridLayer), freeLayer);
             free = new FreeLayout(cfg, freeLayer, delegate { return CursorPoint; });
+            System.ComponentModel.DependencyPropertyDescriptor vis =
+                System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement));
+            foreach (string key in GridSpec.Keys) vis.AddValueChanged(BlockOf(key), delegate { SyncGridHosts(); });
             free.Add("Time", amPmHost, timeHost);
             free.Add("Date", dateText);
             free.Add("Day", dayText);
@@ -371,18 +381,81 @@ namespace ClockWidget
             {
                 free.Attach(Program.MakeBrush(cfg.TextColor));
                 freeLayer.Visibility = Visibility.Visible;
+                gridLayer.Visibility = Visibility.Collapsed;
                 clockPanel.Visibility = Visibility.Collapsed;
                 return;
             }
             free.Release();
             freeLayer.Visibility = Visibility.Collapsed;
+            gridLayer.Visibility = Visibility.Visible;
             clockPanel.Visibility = Visibility.Visible;
             clockPanel.Children.Clear();
             foreach (UIElement e in new UIElement[] { analog, amPmHost, timeHost, alarmHost }) clockPanel.Children.Add(e);
-            if (VisualTreeHelper.GetParent(shortcutGrid) == null) body.Children.Insert(0, shortcutGrid);
-            if (VisualTreeHelper.GetParent(systemGrid) == null) body.Children.Insert(1, systemGrid);
-            infoPanel.Children.Clear();
-            foreach (UIElement e in InfoRoots) infoPanel.Children.Add(e);
+            ApplyGrid();
+        }
+
+        FrameworkElement BlockOf(string key)
+        {
+            switch (key)
+            {
+                case "Clock": return clockPanel;
+                case "System": return (FrameworkElement)systemGrid;
+                case "Shortcuts": return (FrameworkElement)shortcutGrid;
+                case "Calendar": return calendar.Root;
+                case "DDay": return ddayView.Root;
+                case "Checklist": return checklist.Root;
+                case "Weather": return weather.Root;
+                case "Media": return media.Root;
+            }
+            return null;
+        }
+
+        // 격자를 설정대로 다시 만듦. 켜져 있는데 자리가 없는 블록은 빈 칸에 넣고 저장
+        void ApplyGrid()
+        {
+            GridSpec spec = GridSpec.Parse(cfg.GridAreas);
+            if (spec == null) spec = GridSpec.FromDocks(cfg);
+            spec.PlaceMissing(delegate(string k) { return GridSpec.Shown(cfg, k); }, cfg.Vertical);
+            string text = spec.ToString();
+            if (text != cfg.GridAreas) { cfg.GridAreas = text; cfg.Dirty = true; }
+
+            foreach (UIElement host in gridLayer.Children) ((Grid)host).Children.Clear();
+            gridLayer.Children.Clear();
+            gridLayer.RowDefinitions.Clear();
+            gridLayer.ColumnDefinitions.Clear();
+            for (int r = 0; r < spec.Rows; r++) gridLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int c = 0; c < spec.Cols; c++) gridLayer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            foreach (string key in GridSpec.Keys)
+            {
+                FrameworkElement e = BlockOf(key);
+                Panel parent = e.Parent as Panel;
+                if (parent != null) parent.Children.Remove(e);
+                GridArea a = spec.Find(key);
+                if (a == null) continue;            // 자리가 없으면(꺼진 블록) 화면에서 뺌
+                Grid host = new Grid();
+                host.Margin = new Thickness(GridGap / 2);
+                host.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetRow(host, a.Row); Grid.SetColumn(host, a.Col);
+                Grid.SetRowSpan(host, a.RowSpan); Grid.SetColumnSpan(host, a.ColSpan);
+                e.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), a.Align);
+                e.VerticalAlignment = VerticalAlignment.Center;
+                e.Margin = new Thickness(0);
+                host.Children.Add(e);
+                gridLayer.Children.Add(host);
+            }
+            SyncGridHosts();
+        }
+
+        // 블록이 숨으면 그 칸의 간격도 없앰
+        void SyncGridHosts()
+        {
+            foreach (UIElement h in gridLayer.Children)
+            {
+                Grid host = (Grid)h;
+                bool any = false;
+                foreach (UIElement e in host.Children) if (e.Visibility == Visibility.Visible) any = true;
+                host.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         UIElement[] InfoRoots { get { return new UIElement[] { calendar.Root, ddayView.Root, checklist.Root, weather.Root, media.Root }; } }
@@ -395,24 +468,8 @@ namespace ClockWidget
             checklist.Render();
             weather.Render();
             media.Render();
-            Dock dock;
-            if (!Enum.TryParse(cfg.InfoDock, out dock)) dock = Dock.Right;
-            DockPanel.SetDock(infoPanel, dock);
-            bool side = dock == Dock.Left || dock == Dock.Right;
-            infoPanel.Orientation = side ? Orientation.Vertical : Orientation.Horizontal;
-            double gap = 18;
-            infoPanel.Margin = new Thickness(dock == Dock.Right ? gap : 0, dock == Dock.Bottom ? gap : 0, dock == Dock.Left ? gap : 0, dock == Dock.Top ? gap : 0);
-            infoPanel.VerticalAlignment = side ? VerticalAlignment.Center : VerticalAlignment.Top;
-            infoPanel.HorizontalAlignment = side ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-            bool any = false;
-            foreach (UIElement e in InfoRoots)
-            {
-                FrameworkElement f = (FrameworkElement)e;
-                f.Margin = cfg.Freeform ? new Thickness(0) : side ? new Thickness(0, 0, 0, 14) : new Thickness(0, 0, 22, 0);
-                f.VerticalAlignment = VerticalAlignment.Top;
-                if (f.Visibility == Visibility.Visible) any = true;
-            }
-            infoPanel.Visibility = any && !cfg.Freeform ? Visibility.Visible : Visibility.Collapsed;
+            foreach (UIElement e in InfoRoots) ((FrameworkElement)e).VerticalAlignment = VerticalAlignment.Center;
+            SyncGridHosts();
         }
 
         // 디지털 시계와 아날로그 시계를 바꿈
@@ -681,8 +738,9 @@ namespace ClockWidget
             bool v = cfg.Vertical;
             ApplyLayout();
             ArrangeDate();
-            clockPanel.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), cfg.AlignX);
-            clockPanel.VerticalAlignment = (VerticalAlignment)Enum.Parse(typeof(VerticalAlignment), cfg.AlignY);
+            // 위젯이 내용보다 클 때 격자 전체를 어디에 둘지
+            gridLayer.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), cfg.AlignX);
+            gridLayer.VerticalAlignment = (VerticalAlignment)Enum.Parse(typeof(VerticalAlignment), cfg.AlignY);
             clockOffset.X = cfg.OffsetX;
             clockOffset.Y = cfg.OffsetY;
             root.MinWidth = cfg.MinWidth;
