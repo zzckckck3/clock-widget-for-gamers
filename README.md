@@ -8,25 +8,25 @@ A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with
 
 ## Features
 
-- **Clock**: time, date and weekday (12/24-hour, optional seconds)
-- **Text styling**: set the font, weight, size and color separately for the time, date, weekday, next alarm, stopwatch, system usage and shortcut names. Everything except shortcut names also supports an outline and position offset
-- **Date and weekday**: choose the format (`December 22, 2026`, `2026.12.22`, `Tuesday`, `Tue`, `(Tue)` and more) and where they appear
-- **System usage**: CPU, RAM and GPU usage, GPU temperature and PC temperature (only items your PC reports are shown)
-- **English/Korean**: menus, settings, date and weekday in either language
-- **On/off toggles**: show or hide every element and behavior on its own: time, date, year, weekday, background, border, shortcuts and more
-- **Shortcut panel**: launch programs and websites with one click. Rename, change icons, reorder, resize, set icons per row and move the panel
-- **Vertical mode**: a narrow layout with hours, minutes and seconds stacked
-- **Snap to edges**: drag near a screen edge or corner and it snaps into place (can be turned off)
-- **Resizing**: scale everything with the grip, mouse wheel or menu; drag the right or bottom edge to change only the width or height
-- **Colors**: text and background colors by RGB or hex code, plus 12 pastel themes
-- **Border and corners**: border width, color and transparency, corner radius, and which corners are rounded
-- **Background transparency**: 0–100%
-- **Background photo**: use any photo as the background
-- **Stopwatch**: start/stop, laps, reset
+- **Clock**: digital (12/24-hour, optional seconds) or analog with 5 faces, plus date, weekday and next alarm
+- **Grid layout**: arrange blocks on a rows × columns grid; merge cells so a block spans several, set alignment, and give any area its own border & background (color, transparency, border width, corner radius, padding)
+- **Blocks**: shortcuts, system usage, clock, calendar, D-day, checklist, weather and now playing — turn each on or off
+- **System usage**: CPU, RAM, GPU, VRAM, GPU temperature, PC temperature and network speed (only items your PC reports are shown); items per row is adjustable
+- **Shortcut panel**: launch programs and websites with one click; rename, change icons, reorder, resize, set icons per row
+- **Calendar**: monthly calendar with Korean public holidays and D-day dots
+- **D-day**: countdowns such as `D-12`, optionally repeating every year
+- **Checklist**: to-dos shown as buttons in rows and columns; each item can reset daily at a chosen time (default 00:00) — handy for game dailies; colors for done/open items
+- **Weather**: current weather, high/low and chance of rain (Open-Meteo, no account needed)
+- **Now playing**: title and artist of the song playing in Spotify, a browser, etc., with previous/play/next buttons
+- **Stopwatch**: opens in its own small window you can place anywhere; laps with the fastest and slowest highlighted
 - **Alarms**: multiple alarms, weekly repeat, notes, 5-minute snooze
-- **Presets**: save the clock's position and size, background photo, colors, text, shortcuts and panel layout under a name and switch between them from the menu (alarms and language stay as they are)
-- **Tray icon**: left-click to show or hide the clock, right-click for the menu
-- **Other**: always on top, start with Windows, position and settings saved automatically
+- **Hotkeys**: show/hide the clock, open settings, start/stop the stopwatch, next preset
+- **Full-screen apps**: optionally hide the widget or keep it on top while a game fills the screen
+- **Presets**: save the whole look (position, size, photo, colors, text, shortcuts, layout) under a name and switch between them
+- **Text styling**: font (including font files you add without installing them), weight, size, color, outline and offset for each kind of text; font search
+- **Look**: background color and transparency, background photo with color overlay, widget border and corners, 12 pastel themes
+- **Typing values**: every slider also has a box where you can type the number
+- **English/Korean**, start with Windows, always on top, snap to screen edges, update notice when a new release is out
 
 ## Requirements
 
@@ -44,25 +44,21 @@ If the tray icon is hidden under `^`, drag it onto the taskbar to keep it visibl
 
 ## Usage
 
-Right-click the clock or the tray icon to open the menu.
+Everything is in **Settings**. The right-click menu (on the clock or the tray icon) keeps only quick actions: show/hide, settings, blocks to show (Show), presets, lock position, always on top, exit.
 
 | Action | How |
 |---|---|
-| Show / hide | Left-click the tray icon |
+| Show / hide | Left-click the tray icon, or the hotkey (`Ctrl+Alt+C` by default) |
 | Move | Drag the clock |
-| Resize | Drag the grip in the bottom-right corner, use the mouse wheel, or right-click → Size |
+| Resize | Drag the grip in the bottom-right corner or use the mouse wheel; Settings → Size |
+| Arrange blocks | Settings → Layout: click a cell or drag over several cells, then pick a block, alignment, border & background, or clear |
+| Turn blocks on/off | Right-click → Show, or Settings → On/Off |
 | Add a shortcut | Click the `+` tile, or drop an icon or browser link onto the clock |
-| Edit shortcuts | Right-click → Edit shortcuts |
-| Vertical mode | Right-click → Vertical mode |
-| Change only width or height | Drag the right or bottom edge |
-| Move only the clock inside the widget | Hold `Shift` and drag |
-| Toggles, fonts, size, colors, photo, border, system usage | Right-click → Settings |
-| Alarms | Right-click → Alarms |
-| Save / switch presets | Right-click → Presets (rename, overwrite, reorder and delete under Manage presets) |
-| Short weekday (`Wed`) | Right-click → Settings → Date → Weekday format |
-| Stopwatch | Right-click → Stopwatch |
-| Start with Windows | Right-click → Start with Windows |
-| Switch language | Right-click → `한국어로 전환` or `Switch to English` |
+| Shortcuts, alarms, D-days, checklist, presets | Settings → Features → Edit |
+| Checklist reset time | In the checklist editor, choose a time or "No reset" for each item |
+| Weather location, hotkeys, full-screen behavior | Settings → Features |
+| Add a font file | Settings → Text → Add font file |
+| Short weekday (`Wed`) | Settings → Date → Weekday format |
 | Exit | Right-click → Exit |
 
 If the photo makes the text hard to read, raise "Color overlay" under Settings → Background.
@@ -76,11 +72,14 @@ If the photo makes the text hard to read, raise "Color overlay" under Settings �
 - PC temperature is the sensor value the motherboard reports to Windows. It may differ from CPU core temperature and is hidden on PCs that don't report it.
 - GPU temperature is shown only when the graphics driver reports it to Windows.
 - Alarms still ring while the clock is hidden.
+- Weather is fetched from Open-Meteo every 20 minutes; only the latitude and longitude of the place you chose are sent.
+- The update check asks GitHub for the latest release about twice a day.
+- Now playing uses Windows' media controls, so it works with apps that show up in the Windows volume/media flyout.
 - If you move the file after turning on "Start with Windows", run it once from the new location and the path is updated automatically.
 
 ## Where settings are stored
 
-Settings, alarms, shortcuts, presets, and copies of background photos and icons are stored in:
+Settings, alarms, shortcuts, presets, added fonts, and copies of background photos and icons are stored in:
 
 ```
 %APPDATA%\ClockWidget
@@ -93,23 +92,25 @@ No development tools are needed: it builds with the C# compiler that ships with 
 | File | Contents |
 |---|---|
 | `src/Program.cs` | Startup, single-instance check, error handling |
-| `src/ClockController.cs` | Clock window, tray icon, menu, stopwatch |
-| `src/AlarmManager.cs` | Alarms |
-| `src/L.cs` | English translations |
-| `src/StyleEditor.cs`, `src/Toggle.cs` | Settings window and on/off items |
-| `src/OutlinedText.cs` | Clock text with outlines |
+| `src/ClockController.cs` | Clock window, tray icon, menu, grid layout, refresh timer |
+| `src/GridLayout.cs`, `src/GridEditor.cs` | Grid layout model and the Layout tab |
+| `src/Settings.cs` | Saving and loading settings, presets |
+| `src/StyleEditor.cs`, `src/FeatureTab.cs`, `src/Toggle.cs` | Settings window |
+| `src/InfoBlocks.cs`, `src/Holidays.cs` | Calendar, D-day, checklist, Korean holidays |
+| `src/Weather.cs`, `src/Media.cs` | Weather and now playing |
+| `src/AnalogClock.cs`, `src/OutlinedText.cs` | Analog clock and outlined text |
+| `src/StopwatchView.cs`, `src/StopwatchWindow.cs` | Stopwatch window |
 | `src/SystemMonitor.cs`, `src/SystemView.cs` | Reading and showing system usage |
-| `src/ShortcutManager.cs` | Shortcut panel and editor |
-| `src/PresetManager.cs` | Saving, applying and managing presets |
-| `src/ShellIcon.cs`, `src/SiteIcon.cs` | Program and website icons |
-| `src/Settings.cs` | Saving and loading settings |
-| `src/AutoStart.cs` | Start with Windows |
+| `src/ShortcutManager.cs`, `src/ShellIcon.cs`, `src/SiteIcon.cs` | Shortcut panel and icons |
+| `src/AlarmManager.cs`, `src/ListEditors.cs`, `src/PresetManager.cs` | Alarms, D-day/checklist editors, presets |
+| `src/SystemHooks.cs`, `src/AutoStart.cs` | Hotkeys, full-screen detection, update check, start with Windows |
+| `src/L.cs` | English translations |
 | `src/*.xaml` | Window layouts |
 
 ## Updating and uninstalling
 
 - **Update**: exit the widget, replace `ClockWidget.exe` with the new file, and run it again. Your settings are kept.
-- **Uninstall**: turn off "Start with Windows" in the menu, exit, then delete `ClockWidget.exe` and the settings folder above.
+- **Uninstall**: turn off "Start with Windows" in Settings → On/Off, exit, then delete `ClockWidget.exe` and the settings folder above.
 
 ## License
 
