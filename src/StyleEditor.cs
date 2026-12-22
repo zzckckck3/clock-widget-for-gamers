@@ -87,6 +87,8 @@ namespace ClockWidget
                 if (editing == "Border") return cfg.BorderColor;
                 if (editing == "Bar") return cfg.BarColor != "" ? cfg.BarColor : OutlinedText.ColorOf(cfg, "System");
                 if (editing == "Accent") return cfg.AnalogAccent;
+                if (editing == "CheckDone") return cfg.ChecklistDoneColor;
+                if (editing == "CheckTodo") return cfg.ChecklistTodoColor != "" ? cfg.ChecklistTodoColor : OutlinedText.ColorOf(cfg, "Checklist");
                 return cfg.BackColor;
             }
             set
@@ -103,6 +105,8 @@ namespace ClockWidget
                 else if (editing == "Text") cfg.TextColor = value;
                 else if (editing == "Bar") { cfg.BarColor = value; cfg.SysBars = true; }
                 else if (editing == "Accent") cfg.AnalogAccent = value;
+                else if (editing == "CheckDone") cfg.ChecklistDoneColor = value;
+                else if (editing == "CheckTodo") cfg.ChecklistTodoColor = value;
                 else if (editing == "Border")
                 {
                     cfg.BorderColor = value;
@@ -451,6 +455,8 @@ namespace ClockWidget
             }
             AddChoice(target, L.T("시스템 사용량 막대"), "Bar");
             AddChoice(target, L.T("아날로그 시계 초침"), "Accent");
+            AddChoice(target, L.T("완료한 할 일 버튼"), "CheckDone");
+            AddChoice(target, L.T("남은 할 일 버튼"), "CheckTodo");
             AddChoice(target, L.T("위젯 테두리"), "Border");
             foreach (string[] k in Settings.TextKinds) if (k[0] != "Shortcut") AddChoice(target, L.T(k[1]) + L.T(" 글자 테두리"), "테두리:" + k[0]);
             // 고르는 대상만 바뀌고 설정은 그대로

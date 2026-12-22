@@ -185,6 +185,8 @@ namespace ClockWidget
             p.Children.Add(Row("할 일 한 줄 개수", Choice(new string[][] {
                 new string[] { "1", "1개" }, new string[] { "2", "2개" }, new string[] { "3", "3개" }, new string[] { "4", "4개" }, new string[] { "5", "5개" }, new string[] { "6", "6개" } },
                 delegate { return cfg.ChecklistColumns.ToString(); }, delegate(string v) { cfg.ChecklistColumns = int.Parse(v); }, 110)));
+            p.Children.Add(Row("할 일 버튼 색", Across(Btn("완료한 할 일...", delegate { hooks.OpenColor("CheckDone"); }),
+                                                    Btn("남은 할 일...", delegate { hooks.OpenColor("CheckTodo"); }))));
             p.Children.Add(Row("할 일 채우는 순서", Choice(new string[][] { new string[] { "Row", "가로로 먼저" }, new string[] { "Column", "세로로 먼저" } },
                 delegate { return cfg.ChecklistFill; }, delegate(string v) { cfg.ChecklistFill = v; }, 110)));
             StackPanel kinds = Across();

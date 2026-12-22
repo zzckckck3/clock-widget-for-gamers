@@ -427,6 +427,11 @@ namespace ClockWidget
             { "5개", "5" },
             { "6개", "6" },
             { "편집", "Edit" },
+            { "완료한 할 일 버튼", "Done to-do button" },
+            { "남은 할 일 버튼", "Open to-do button" },
+            { "할 일 버튼 색", "To-do button colors" },
+            { "완료한 할 일...", "Done..." },
+            { "남은 할 일...", "Open..." },
         };
     }
 }

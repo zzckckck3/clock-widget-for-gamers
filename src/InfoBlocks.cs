@@ -302,7 +302,6 @@ namespace ClockWidget
         }
 
         // 완료 표시 색. 스톱워치의 초록과 같고, 어두운 사진과 밝은 사진 어느 쪽에서도 보임
-        const string DoneColor = "#3CCB7F";
         static readonly Geometry CheckMark = Geometry.Parse("M0,5 L3.5,8.5 L10,1.5");
 
         static Brush Tinted(Color c, double opacity)
@@ -315,15 +314,29 @@ namespace ClockWidget
         // 설정 창 탭처럼 둥근 버튼 모양의 항목 하나. 글자 색에서 테두리와 바탕색을 얻어 사진 위에서도 어울리게 함
         Border Pill(CheckItem x, TextStyle style)
         {
-            Color ink = (Color)ColorConverter.ConvertFromString(OutlinedText.ColorOf(cfg, "Checklist"));
-            Color done = (Color)ColorConverter.ConvertFromString(DoneColor);
+            Color ink = ParseColor(cfg.ChecklistTodoColor, OutlinedText.ColorOf(cfg, "Checklist"));
+            Color done = ParseColor(cfg.ChecklistDoneColor, "#3CCB7F");
             double s = style.Size;
             OutlinedText t = Blocks.Text(cfg, "Checklist", x.Text, 1);
             t.Opacity = x.Done ? 0.65 : 1;
             t.VerticalAlignment = VerticalAlignment.Center;
             StackPanel content = new StackPanel();
             content.Orientation = Orientation.Horizontal;
-            if (x.Done)
+            // 표시 자리는 늘 같은 크기로 둠(완료해도 버튼 폭이 변하지 않게). 남은 일은 빈 동그라미, 완료는 ✓
+            Grid mark = new Grid();
+            mark.Width = mark.Height = s * 0.75;
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            mark.Margin = new Thickness(0, 0, s * 0.4, 0);
+            content.Children.Add(mark);
+            if (!x.Done)
+            {
+                Ellipse ring = new Ellipse();
+                ring.Stroke = Tinted(ink, 0.6);
+                ring.StrokeThickness = Math.Max(1, s * 0.09);
+                ring.Margin = new Thickness(s * 0.06);
+                mark.Children.Add(ring);
+            }
+            else
             {
                 // 글꼴의 ✓는 √처럼 가늘게 나와서 직접 그림
                 Path check = new Path();
@@ -333,11 +346,7 @@ namespace ClockWidget
                 check.StrokeStartLineCap = check.StrokeEndLineCap = PenLineCap.Round;
                 check.StrokeLineJoin = PenLineJoin.Round;
                 check.Stretch = Stretch.Uniform;
-                check.Width = s * 0.75;
-                check.Height = s * 0.75;
-                check.VerticalAlignment = VerticalAlignment.Center;
-                check.Margin = new Thickness(0, 0, s * 0.4, 0);
-                content.Children.Add(check);
+                mark.Children.Add(check);
             }
             content.Children.Add(t);
             double edge = x.Done ? 1.5 : 1;
@@ -355,6 +364,12 @@ namespace ClockWidget
             pill.MouseEnter += delegate { pill.Background = hover; };
             pill.MouseLeave += delegate { pill.Background = rest; };
             return pill;
+        }
+
+        static Color ParseColor(string text, string fallback)
+        {
+            try { return (Color)ColorConverter.ConvertFromString(text != "" ? text : fallback); }
+            catch (FormatException) { return (Color)ColorConverter.ConvertFromString(fallback); }
         }
 
         public void Render()
