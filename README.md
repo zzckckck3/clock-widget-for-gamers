@@ -1,4 +1,4 @@
-# ClockWidget
+# Clock Widget for Gamers
 
 **English** | [한국어](README.ko.md)
 

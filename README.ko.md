@@ -1,4 +1,4 @@
-# ClockWidget
+# 게이머용 시계 위젯 (Clock Widget for Gamers)
 
 [English](README.md) | **한국어**
 

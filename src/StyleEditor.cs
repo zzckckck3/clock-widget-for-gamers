@@ -405,7 +405,7 @@ namespace ClockWidget
             FontItem item = Find<ComboBox>("Font").SelectedItem as FontItem;
             string name = item != null ? item.Name : source;
             if (MessageBox.Show(win, string.Format(L.T("'{0}' 글꼴을 위젯에서 제거할까요?\n이 글꼴을 쓰던 글자는 기본 글꼴로 바뀝니다."), name),
-                L.T("시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (!FontFiles.Remove(source))
             {
                 Program.ShowMessage(L.T("글꼴 파일을 지우지 못했습니다. 위젯을 다시 시작한 뒤 해 보세요."));

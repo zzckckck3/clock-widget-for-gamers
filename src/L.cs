@@ -42,7 +42,7 @@ namespace ClockWidget
 
         static readonly Dictionary<string, string> Table = new Dictionary<string, string>
         {
-            { "시계 위젯", "Clock Widget" },
+            { "게이머용 시계 위젯", "Clock Widget for Gamers" },
             { "오늘", "today" },
             { "내일", "tomorrow" },
             { "알람", "Alarm" },
@@ -97,7 +97,7 @@ namespace ClockWidget
             { "구간", "Lap" },
             { "초기화", "Reset" },
             { "이전 버전(PowerShell) 시계가 실행 중입니다.\n시계를 우클릭해 종료한 뒤 다시 실행해 주세요.", "An older (PowerShell) version of the clock is running.\nRight-click it to exit, then start this one again." },
-            { "시계 위젯에 오류가 발생했습니다.\n\n", "The clock widget ran into a problem.\n\n" },
+            { "게이머용 시계 위젯에 오류가 발생했습니다.\n\n", "Clock Widget for Gamers ran into a problem.\n\n" },
             { "한 번", "Once" },
             { "매일", "Every day" },
             { "평일", "Weekdays" },
@@ -320,7 +320,7 @@ namespace ClockWidget
             { "새 버전 {0}이 있습니다. 우클릭 메뉴에서 받을 수 있습니다.", "Version {0} is available. Get it from the right-click menu." },
             { "지금 버전: ", "Current version: " },
             { "새 버전 {0} 받기...", "Get new version {0}..." },
-            { "시계 위젯 새 버전", "Clock Widget update" },
+            { "게이머용 시계 위젯 새 버전", "Clock Widget for Gamers update" },
             { "{0} 버전이 나왔습니다. 눌러서 받는 페이지를 엽니다.", "Version {0} is out. Click to open the download page." },
             { "표시할 칸", "Show" },
             { "달력", "Calendar" },

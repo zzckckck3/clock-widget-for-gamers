@@ -67,8 +67,8 @@ namespace ClockWidget
         bool Confirm(string text)
         {
             MessageBoxResult r = editor != null
-                ? MessageBox.Show(editor, text, L.T("시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question)
-                : MessageBox.Show(text, L.T("시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                ? MessageBox.Show(editor, text, L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question)
+                : MessageBox.Show(text, L.T("게이머용 시계 위젯"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             return r == MessageBoxResult.Yes;
         }
 

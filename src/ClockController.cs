@@ -178,7 +178,7 @@ namespace ClockWidget
             tray = new Forms.NotifyIcon();
             using (Stream s = Program.Resource("app.ico"))
                 tray.Icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
-            tray.Text = L.T("시계 위젯");
+            tray.Text = L.T("게이머용 시계 위젯");
             DateTime lastClick = DateTime.MinValue;
             tray.MouseUp += delegate(object s, Forms.MouseEventArgs e)
             {
@@ -335,7 +335,7 @@ namespace ClockWidget
         {
             cfg.Language = language;
             L.English = language == "en";
-            window.Title = L.T("시계 위젯");
+            window.Title = L.T("게이머용 시계 위젯");
             UpdateMode();
             style.Reload();
             shortcuts.ReloadEditor();
@@ -608,7 +608,7 @@ namespace ClockWidget
             if (string.IsNullOrEmpty(found) || (automatic && updateShown)) return;
             updateShown = true;
             if (automatic)
-                tray.ShowBalloonTip(8000, L.T("시계 위젯 새 버전"),
+                tray.ShowBalloonTip(8000, L.T("게이머용 시계 위젯 새 버전"),
                     string.Format(L.T("{0} 버전이 나왔습니다. 눌러서 받는 페이지를 엽니다."), found), Forms.ToolTipIcon.Info);
         }
 
@@ -1014,7 +1014,7 @@ namespace ClockWidget
             string next = alarms.NextText();
             alarmText.Text = cfg.Vertical ? next.Replace("  ", "\n") : next;
             alarmText.Visibility = next != "" && cfg.ShowAlarm ? Visibility.Visible : Visibility.Collapsed;
-            tray.Text = next != "" ? L.T("시계 위젯") + "\n" + next : L.T("시계 위젯");
+            tray.Text = next != "" ? L.T("게이머용 시계 위젯") + "\n" + next : L.T("게이머용 시계 위젯");
         }
 
         void OnTick()

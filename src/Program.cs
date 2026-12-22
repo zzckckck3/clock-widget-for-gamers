@@ -7,8 +7,8 @@ using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-[assembly: AssemblyTitle("시계 위젯")]
-[assembly: AssemblyProduct("ClockWidget")]
+[assembly: AssemblyTitle("Clock Widget for Gamers")]
+[assembly: AssemblyProduct("Clock Widget for Gamers")]
 [assembly: AssemblyVersion("2.2.0.0")]
 [assembly: AssemblyFileVersion("2.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.6.2", FrameworkDisplayName = ".NET Framework 4.6.2")]
@@ -17,7 +17,7 @@ namespace ClockWidget
 {
     static class Program
     {
-        const string AppTitle = "시계 위젯";
+        const string AppTitle = "게이머용 시계 위젯";
         const string ShowEventName = @"Local\ClockWidget_Show";
 
         [STAThread]
@@ -72,7 +72,7 @@ namespace ClockWidget
 
         public static void ShowError(Exception ex)
         {
-            MessageBox.Show(L.T("시계 위젯에 오류가 발생했습니다.\n\n") + ex, L.T(AppTitle), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(L.T("게이머용 시계 위젯에 오류가 발생했습니다.\n\n") + ex, L.T(AppTitle), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         public static void ShowMessage(string text)
