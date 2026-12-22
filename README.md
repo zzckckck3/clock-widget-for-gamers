@@ -1,112 +1,114 @@
 # ClockWidget
 
-윈도우 바탕화면에 띄워 두는 시계 위젯입니다. 설치 없이 `ClockWidget.exe` 파일 하나로 실행됩니다. 작업 표시줄을 차지하지 않고 우하단 트레이에 아이콘으로 떠 있습니다.
+**English** | [한국어](README.ko.md)
 
-## 주요 기능
+A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with no installation, stays off the taskbar, and lives as an icon in the system tray.
 
-- **시계**: 시간, 날짜, 요일 표시 (12/24시간제, 초 표시 선택)
-- **글자 꾸미기**: 시간, 날짜, 요일, 다음 알람, 스톱워치, 시스템 사용량, 바로가기 이름마다 글꼴, 굵기, 크기, 색을 따로 설정. 바로가기 이름을 뺀 나머지는 글자 테두리와 위치도 조절
-- **날짜와 요일**: 표시 형식(`2026년 12월 22일`, `2026.12.22`, `화요일`, `(화)`, `Tue` 등)과 놓는 자리 선택
-- **시스템 사용량**: CPU, RAM, GPU 사용량과 GPU 온도, PC 온도 (읽을 수 있는 항목만 표시)
-- **한국어/영어 전환**: 메뉴, 설정, 날짜와 요일을 한국어 또는 영어로 표시
-- **켜기/끄기**: 시간, 날짜, 연도, 요일, 바탕, 테두리, 바로가기 등 모든 표시와 동작을 따로 켜고 끔
-- **바로가기 칸**: 원하는 프로그램과 웹사이트를 넣고 클릭해서 실행. 이름, 아이콘, 순서, 크기, 한 줄 개수, 위치 변경 가능
-- **세로 모드**: 시, 분, 초를 위아래로 쌓은 좁은 모양
-- **가장자리 붙기**: 화면 가장자리나 모서리 가까이 끌면 자동으로 붙음 (끌 수 있음)
-- **크기 조절**: 전체 배율은 손잡이, 마우스 휠, 메뉴로, 좌우와 상하 크기는 가장자리를 끌어서 조절
-- **색상**: 글자 색과 바탕 색을 RGB 또는 색상 코드로 지정, 파스텔 추천 조합 12가지
-- **테두리와 모서리**: 테두리 두께, 색, 투명도와 모서리 둥글기 조절. 둥글게 할 모서리를 따로 선택 가능
-- **바탕 투명도**: 0~100%
-- **바탕 사진**: 원하는 사진을 배경으로 사용
-- **스톱워치**: 시작/정지, 구간 기록, 초기화
-- **알람**: 여러 개 등록, 요일 반복, 메모, 5분 후 다시 울림
-- **프리셋**: 시계 위치·크기, 바탕 사진, 색, 글자, 바로가기, 기능 칸 배치를 이름 붙여 저장하고 메뉴에서 바로 전환 (알람과 언어는 그대로 유지)
-- **트레이 아이콘**: 왼쪽 클릭으로 시계 숨기기/보이기, 오른쪽 클릭으로 메뉴
-- **기타**: 항상 위에 표시, 윈도우 시작 시 자동 실행, 위치와 설정 자동 저장
+## Features
 
-## 요구 사항
+- **Clock**: time, date and weekday (12/24-hour, optional seconds)
+- **Text styling**: set the font, weight, size and color separately for the time, date, weekday, next alarm, stopwatch, system usage and shortcut names. Everything except shortcut names also supports an outline and position offset
+- **Date and weekday**: choose the format (`December 22, 2026`, `2026.12.22`, `Tuesday`, `Tue`, `(Tue)` and more) and where they appear
+- **System usage**: CPU, RAM and GPU usage, GPU temperature and PC temperature (only items your PC reports are shown)
+- **English/Korean**: menus, settings, date and weekday in either language
+- **On/off toggles**: show or hide every element and behavior on its own: time, date, year, weekday, background, border, shortcuts and more
+- **Shortcut panel**: launch programs and websites with one click. Rename, change icons, reorder, resize, set icons per row and move the panel
+- **Vertical mode**: a narrow layout with hours, minutes and seconds stacked
+- **Snap to edges**: drag near a screen edge or corner and it snaps into place (can be turned off)
+- **Resizing**: scale everything with the grip, mouse wheel or menu; drag the right or bottom edge to change only the width or height
+- **Colors**: text and background colors by RGB or hex code, plus 12 pastel themes
+- **Border and corners**: border width, color and transparency, corner radius, and which corners are rounded
+- **Background transparency**: 0–100%
+- **Background photo**: use any photo as the background
+- **Stopwatch**: start/stop, laps, reset
+- **Alarms**: multiple alarms, weekly repeat, notes, 5-minute snooze
+- **Presets**: save the clock's position and size, background photo, colors, text, shortcuts and panel layout under a name and switch between them from the menu (alarms and language stay as they are)
+- **Tray icon**: left-click to show or hide the clock, right-click for the menu
+- **Other**: always on top, start with Windows, position and settings saved automatically
 
-- Windows 10 또는 11
-- .NET Framework 4.6.2 이상 (최신 Windows 10과 11에 기본 포함)
+## Requirements
 
-## 실행 방법
+- Windows 10 or 11
+- .NET Framework 4.6.2 or later (included in up-to-date Windows 10 and 11)
 
-1. Releases에서 `ClockWidget.exe`를 내려받아 계속 둘 폴더에 저장합니다.
-2. 파일을 더블클릭합니다.
+## Getting started
 
-코드 서명이 없는 프로그램이라 Windows SmartScreen 경고가 나타날 수 있습니다. 회사 PC에서는 보안 정책에 따라 실행이 차단될 수 있습니다. 직접 빌드해서 쓰려면 아래 "빌드"를 참고하세요.
+1. Download `ClockWidget.exe` from [Releases](https://github.com/zzckckck3/clockWidgetForWin/releases) and save it in a folder where it will stay.
+2. Double-click the file.
 
-트레이 아이콘이 `^` 안에 숨어 있으면 작업 표시줄로 끌어내 항상 보이게 할 수 있습니다.
+The program is not code-signed, so Windows SmartScreen may show a warning. Click "More info" and then "Run anyway". Work PCs may block it depending on security policy. To build it yourself, see [Building](#building).
 
-## 사용법
+If the tray icon is hidden under `^`, drag it onto the taskbar to keep it visible.
 
-메뉴는 시계나 트레이 아이콘을 우클릭하면 나옵니다.
+## Usage
 
-| 동작 | 방법 |
+Right-click the clock or the tray icon to open the menu.
+
+| Action | How |
 |---|---|
-| 숨기기 / 보이기 | 트레이 아이콘을 왼쪽 클릭 |
-| 이동 | 시계를 드래그 |
-| 크기 조절 | 오른쪽 아래 손잡이를 드래그하거나 마우스 휠, 또는 우클릭 → 크기 |
-| 바로가기 추가 | `+` 칸을 클릭하거나, 아이콘이나 브라우저 주소를 시계 위로 끌어다 놓기 |
-| 바로가기 편집 | 우클릭 → 바로가기 편집 |
-| 세로 모드 | 우클릭 → 세로 모드 |
-| 좌우/상하 크기만 조절 | 오른쪽/아래쪽 가장자리를 드래그 |
-| 위젯 안에서 시계만 이동 | `Shift`를 누른 채 드래그 |
-| 켜기/끄기, 글꼴, 크기, 색상, 사진, 테두리, 시스템 사용량 | 우클릭 → 설정 |
-| 알람 | 우클릭 → 알람 |
-| 프리셋 저장 / 전환 | 우클릭 → 프리셋 (이름 바꾸기, 덮어쓰기, 순서, 삭제는 프리셋 관리) |
-| 요일 짧게 (`수` / `Wed`) | 우클릭 → 설정 → 날짜·요일 → 요일 형식 |
-| 스톱워치 | 우클릭 → 스톱워치 |
-| 자동 실행 | 우클릭 → 윈도우 시작 시 자동 실행 |
-| 한국어/영어 전환 | 우클릭 → `Switch to English` 또는 `한국어로 전환` |
-| 종료 | 우클릭 → 종료 |
+| Show / hide | Left-click the tray icon |
+| Move | Drag the clock |
+| Resize | Drag the grip in the bottom-right corner, use the mouse wheel, or right-click → Size |
+| Add a shortcut | Click the `+` tile, or drop an icon or browser link onto the clock |
+| Edit shortcuts | Right-click → Edit shortcuts |
+| Vertical mode | Right-click → Vertical mode |
+| Change only width or height | Drag the right or bottom edge |
+| Move only the clock inside the widget | Hold `Shift` and drag |
+| Toggles, fonts, size, colors, photo, border, system usage | Right-click → Settings |
+| Alarms | Right-click → Alarms |
+| Save / switch presets | Right-click → Presets (rename, overwrite, reorder and delete under Manage presets) |
+| Short weekday (`Wed`) | Right-click → Settings → Date → Weekday format |
+| Stopwatch | Right-click → Stopwatch |
+| Start with Windows | Right-click → Start with Windows |
+| Switch language | Right-click → `한국어로 전환` or `Switch to English` |
+| Exit | Right-click → Exit |
 
-사진 때문에 글자가 잘 보이지 않으면 설정 → 바탕에서 "바탕색 덮기"를 올리세요.
+If the photo makes the text hard to read, raise "Color overlay" under Settings → Background.
 
-## 알아두실 점
+## Good to know
 
-- 알람은 PC가 켜져 있고 위젯이 실행 중일 때만 울립니다. 절전 중에 지난 알람은 PC가 깨어난 뒤 울리고, 위젯을 꺼 둔 동안 지난 알람은 울리지 않습니다.
-- 알람 소리는 5분 뒤 자동으로 멈추고, 알림 창은 닫을 때까지 남습니다.
-- `Win+D`(바탕화면 보기)를 누르면 위젯도 함께 숨겨질 수 있습니다.
-- 웹사이트를 추가하면 그 사이트에 접속해 아이콘을 받아 옵니다. 받지 못하면 첫 글자로 표시하며, 아이콘은 직접 바꿀 수 있습니다.
-- PC 온도는 메인보드가 윈도우에 알려 주는 센서 값이라 CPU 코어 온도와 다를 수 있고, 지원하지 않는 PC에서는 표시되지 않습니다.
-- GPU 온도는 그래픽 드라이버가 윈도우에 알려 줄 때만 표시됩니다.
-- 시계를 숨겨 둔 동안에도 알람은 울립니다.
-- 자동 실행을 켠 뒤 파일을 옮겼다면 새 위치에서 한 번 실행하세요. 경로가 자동으로 갱신됩니다.
+- Alarms ring only while the PC is on and the widget is running. Alarms missed during sleep ring after the PC wakes up; alarms missed while the widget was closed do not ring.
+- The alarm sound stops automatically after 5 minutes; the alarm window stays until you close it.
+- Pressing `Win+D` (show desktop) may hide the widget as well.
+- When you add a website, the widget contacts that site to fetch its icon. If it can't, the first letter is shown instead, and you can pick your own icon.
+- PC temperature is the sensor value the motherboard reports to Windows. It may differ from CPU core temperature and is hidden on PCs that don't report it.
+- GPU temperature is shown only when the graphics driver reports it to Windows.
+- Alarms still ring while the clock is hidden.
+- If you move the file after turning on "Start with Windows", run it once from the new location and the path is updated automatically.
 
-## 설정 저장 위치
+## Where settings are stored
 
-설정, 알람, 바로가기, 배경 사진과 아이콘 사본은 아래 폴더에 저장됩니다.
+Settings, alarms, shortcuts, presets, and copies of background photos and icons are stored in:
 
 ```
 %APPDATA%\ClockWidget
 ```
 
-## 빌드
+## Building
 
-별도 개발 도구 없이, 윈도우에 포함된 C# 컴파일러로 빌드합니다. 저장소를 내려받고 `build.cmd`를 더블클릭하면 같은 폴더에 `ClockWidget.exe`가 만들어집니다.
+No development tools are needed: it builds with the C# compiler that ships with Windows. Download the repository and double-click `build.cmd`; `ClockWidget.exe` is created in the same folder.
 
-| 파일 | 내용 |
+| File | Contents |
 |---|---|
-| `src/Program.cs` | 시작, 중복 실행 방지, 오류 처리 |
-| `src/ClockController.cs` | 시계 창, 트레이 아이콘, 메뉴, 스톱워치 |
-| `src/AlarmManager.cs` | 알람 |
-| `src/L.cs` | 영어 번역 |
-| `src/StyleEditor.cs`, `src/Toggle.cs` | 설정 창과 켜기/끄기 항목 |
-| `src/OutlinedText.cs` | 테두리가 있는 시계 글자 |
-| `src/SystemMonitor.cs`, `src/SystemView.cs` | 시스템 사용량 읽기와 표시 |
-| `src/ShortcutManager.cs` | 바로가기 칸과 편집 창 |
-| `src/PresetManager.cs` | 프리셋 저장, 적용, 관리 창 |
-| `src/ShellIcon.cs`, `src/SiteIcon.cs` | 프로그램과 웹사이트 아이콘 |
-| `src/Settings.cs` | 설정 저장과 불러오기 |
-| `src/AutoStart.cs` | 자동 실행 |
-| `src/*.xaml` | 화면 구성 |
+| `src/Program.cs` | Startup, single-instance check, error handling |
+| `src/ClockController.cs` | Clock window, tray icon, menu, stopwatch |
+| `src/AlarmManager.cs` | Alarms |
+| `src/L.cs` | English translations |
+| `src/StyleEditor.cs`, `src/Toggle.cs` | Settings window and on/off items |
+| `src/OutlinedText.cs` | Clock text with outlines |
+| `src/SystemMonitor.cs`, `src/SystemView.cs` | Reading and showing system usage |
+| `src/ShortcutManager.cs` | Shortcut panel and editor |
+| `src/PresetManager.cs` | Saving, applying and managing presets |
+| `src/ShellIcon.cs`, `src/SiteIcon.cs` | Program and website icons |
+| `src/Settings.cs` | Saving and loading settings |
+| `src/AutoStart.cs` | Start with Windows |
+| `src/*.xaml` | Window layouts |
 
-## 업데이트와 제거
+## Updating and uninstalling
 
-- **업데이트**: 위젯을 종료하고 `ClockWidget.exe`를 새 파일로 바꾼 뒤 다시 실행합니다. 설정은 유지됩니다.
-- **제거**: 메뉴에서 자동 실행을 끄고 종료한 다음, `ClockWidget.exe`와 위 설정 폴더를 삭제합니다.
+- **Update**: exit the widget, replace `ClockWidget.exe` with the new file, and run it again. Your settings are kept.
+- **Uninstall**: turn off "Start with Windows" in the menu, exit, then delete `ClockWidget.exe` and the settings folder above.
 
-## 라이선스
+## License
 
-[MIT License](LICENSE). 자유롭게 쓰고, 고치고, 다시 배포할 수 있습니다. 배포할 때는 저작권 표시와 라이선스 문구를 함께 남겨 주세요.
+[MIT License](LICENSE). You are free to use, modify and redistribute it. When redistributing, keep the copyright notice and license text.
