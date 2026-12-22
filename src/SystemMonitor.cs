@@ -8,8 +8,8 @@ namespace ClockWidget
     // 읽을 수 없는 항목은 null
     class SystemSample
     {
-        public double? Cpu, Ram, Gpu, GpuTemp, PcTemp;
-        public double RamUsedGb, RamTotalGb;
+        public double? Cpu, Ram, Gpu, GpuTemp, PcTemp, Vram, NetDown, NetUp;
+        public double RamUsedGb, RamTotalGb, VramUsedGb, VramTotalGb;
     }
 
     // CPU, 메모리, GPU 사용량과 온도를 따로 도는 스레드에서 읽음. 관리자 권한이 필요 없는 방법만 사용
@@ -21,7 +21,8 @@ namespace ClockWidget
         readonly ManualResetEvent active = new ManualResetEvent(false);
         Thread thread;
 
-        IntPtr query, gpuCounter, preciseCounter, zoneCounter;
+        IntPtr query, gpuCounter, preciseCounter, zoneCounter, vramCounter, downCounter, upCounter;
+        double vramTotal = -1;
         ulong lastIdle, lastTotal;
 
         public SystemMonitor(Action<SystemSample> report) { this.report = report; }
@@ -58,6 +59,9 @@ namespace ClockWidget
                 {
                     s.Gpu = Try(ReadGpu);
                     s.PcTemp = Try(ReadZones);
+                    try { ReadVram(s); } catch (Exception) { }
+                    s.NetDown = Try(delegate { return Busiest(downCounter); });
+                    s.NetUp = Try(delegate { return Busiest(upCounter); });
                 }
                 s.GpuTemp = Try(ReadGpuTemperature);
                 report(s);
@@ -103,6 +107,9 @@ namespace ClockWidget
             if (PdhAddEnglishCounter(query, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out gpuCounter) != 0) gpuCounter = IntPtr.Zero;
             if (PdhAddEnglishCounter(query, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out preciseCounter) != 0) preciseCounter = IntPtr.Zero;
             if (PdhAddEnglishCounter(query, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out zoneCounter) != 0) zoneCounter = IntPtr.Zero;
+            if (PdhAddEnglishCounter(query, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out vramCounter) != 0) vramCounter = IntPtr.Zero;
+            if (PdhAddEnglishCounter(query, @"\Network Interface(*)\Bytes Received/sec", IntPtr.Zero, out downCounter) != 0) downCounter = IntPtr.Zero;
+            if (PdhAddEnglishCounter(query, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out upCounter) != 0) upCounter = IntPtr.Zero;
             PdhCollectQueryData(query);
         }
 
@@ -123,6 +130,54 @@ namespace ClockWidget
             double max = 0;
             foreach (double v in engines.Values) max = Math.Max(max, v);
             return Math.Min(100, max);
+        }
+
+        // 그래픽 카드 메모리. 사용량은 가장 많이 쓰는 그래픽 카드, 전체 크기는 드라이버가 알려 준 값
+        void ReadVram(SystemSample s)
+        {
+            List<KeyValuePair<string, double>> items = ReadArray(vramCounter);
+            if (items == null) return;
+            double used = 0;
+            foreach (KeyValuePair<string, double> i in items) used = Math.Max(used, i.Value);
+            if (vramTotal < 0) vramTotal = VramSize();
+            const double gb = 1024.0 * 1024 * 1024;
+            s.VramUsedGb = used / gb;
+            s.VramTotalGb = vramTotal / gb;
+            if (vramTotal > 0) s.Vram = Math.Min(100, 100 * used / vramTotal);
+        }
+
+        static double VramSize()
+        {
+            double best = 0;
+            using (Microsoft.Win32.RegistryKey c = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+            {
+                if (c == null) return 0;
+                foreach (string name in c.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using (Microsoft.Win32.RegistryKey k = c.OpenSubKey(name))
+                        {
+                            object v = k == null ? null : k.GetValue("HardwareInformation.qwMemorySize");
+                            if (v is long) best = Math.Max(best, (long)v);
+                            else if (v is byte[] && ((byte[])v).Length >= 8) best = Math.Max(best, BitConverter.ToInt64((byte[])v, 0));
+                        }
+                    }
+                    catch (Exception) { }   // 읽을 수 없는 하위 키는 건너뜀
+                }
+            }
+            return best;
+        }
+
+        // 네트워크 연결 중 가장 많이 쓰는 것(가상 어댑터가 같은 양을 겹쳐 세지 않게)
+        double? Busiest(IntPtr counter)
+        {
+            List<KeyValuePair<string, double>> items = ReadArray(counter);
+            if (items == null || items.Count == 0) return null;
+            double max = 0;
+            foreach (KeyValuePair<string, double> i in items) max = Math.Max(max, i.Value);
+            return max;
         }
 
         double? ReadZones()

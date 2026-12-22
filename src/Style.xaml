@@ -180,5 +180,6 @@
         <ComboBoxItem Content="왼쪽" Tag="Left"/><ComboBoxItem Content="오른쪽" Tag="Right"/>
       </ComboBox></DockPanel>
    </StackPanel></TabItem>
+   <TabItem Header="기능" Padding="12,5"><StackPanel x:Name="Features"/></TabItem>
   </TabControl>
 </Window>

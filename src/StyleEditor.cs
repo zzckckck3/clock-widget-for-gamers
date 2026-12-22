@@ -48,14 +48,19 @@ namespace ClockWidget
         readonly List<Toggle> toggles;
         readonly SystemView system;
         readonly Action<string> setLanguage;
+        readonly FeatureTab features;
         readonly List<KeyValuePair<CheckBox, Toggle>> checks = new List<KeyValuePair<CheckBox, Toggle>>();
         Window win;
         string editing = "Back";    // 색상 탭에서 고치는 색. "글자:Date", "테두리:Date" 꼴도 있음
         string kind = "Time";       // 글자 탭에서 고치는 글자
         bool syncing;
 
-        public StyleEditor(Settings cfg, Action colorsChanged, Action photoChanged, Action layoutChanged, List<Toggle> toggles, SystemView system, Action<string> setLanguage)
+        public StyleEditor(Settings cfg, Action colorsChanged, Action photoChanged, Action layoutChanged, List<Toggle> toggles, SystemView system,
+                           Action<string> setLanguage, FeatureHooks hooks)
         {
+            hooks.OpenText = OpenText;
+            hooks.OpenColor = OpenColor;
+            features = new FeatureTab(cfg, hooks);
             this.cfg = cfg;
             this.colorsChanged = colorsChanged;
             this.photoChanged = photoChanged;
@@ -79,6 +84,7 @@ namespace ClockWidget
                 if (editing == "Text") return cfg.TextColor;
                 if (editing == "Border") return cfg.BorderColor;
                 if (editing == "Bar") return cfg.BarColor != "" ? cfg.BarColor : OutlinedText.ColorOf(cfg, "System");
+                if (editing == "Accent") return cfg.AnalogAccent;
                 return cfg.BackColor;
             }
             set
@@ -94,6 +100,7 @@ namespace ClockWidget
                 }
                 else if (editing == "Text") cfg.TextColor = value;
                 else if (editing == "Bar") { cfg.BarColor = value; cfg.SysBars = true; }
+                else if (editing == "Accent") cfg.AnalogAccent = value;
                 else if (editing == "Border")
                 {
                     cfg.BorderColor = value;
@@ -174,6 +181,7 @@ namespace ClockWidget
                 Find<Border>("EdgePreview").Background = Program.MakeBrush(cfg.BorderColor);
                 Find<UIElement>("TintRow").IsEnabled = cfg.Photo != "";
                 Find<Button>("PhotoClear").IsEnabled = cfg.Photo != "";
+                features.Sync();
             }
             finally { syncing = false; }
         }
@@ -406,8 +414,9 @@ namespace ClockWidget
             foreach (TabItem t in Find<TabControl>("Tabs").Items) if ((string)t.Header == L.T(header)) t.IsSelected = true;
         }
 
-        void OpenColor(string target) { editing = target; OpenTab("색상"); Sync(); }
-        void OpenText(string newKind) { kind = newKind; OpenTab("글자"); Sync(); }
+        public void OpenColor(string target) { Show(); editing = target; OpenTab("색상"); Sync(); }
+        public void OpenText(string newKind) { Show(); kind = newKind; OpenTab("글자"); Sync(); }
+        public void OpenFeatures() { Show(); OpenTab("기능"); }
 
         static void AddChoice(ComboBox c, string text, string tag)
         {
@@ -428,6 +437,7 @@ namespace ClockWidget
                 AddChoice(target, L.T(k[1]) + L.T(" 글자"), "글자:" + k[0]);
             }
             AddChoice(target, L.T("시스템 사용량 막대"), "Bar");
+            AddChoice(target, L.T("아날로그 시계 초침"), "Accent");
             AddChoice(target, L.T("위젯 테두리"), "Border");
             foreach (string[] k in Settings.TextKinds) if (k[0] != "Shortcut") AddChoice(target, L.T(k[1]) + L.T(" 글자 테두리"), "테두리:" + k[0]);
             // 고르는 대상만 바뀌고 설정은 그대로
@@ -462,6 +472,7 @@ namespace ClockWidget
             BuildAlign();
             BuildFonts();
             BuildTargets();
+            features.Build(Find<Panel>("Features"));
             // 영어 화면에서는 영어 요일 항목이 겹치므로 뺌
             if (L.English) for (int i = 0; i < 2; i++) Find<ComboBox>("DayFormat").Items.RemoveAt(3);
             ComboBox language = Find<ComboBox>("Language");

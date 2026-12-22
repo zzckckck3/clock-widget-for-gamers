@@ -15,6 +15,7 @@ namespace ClockWidget
             public string Name, Unit;
             public Func<bool> Enabled;
             public Func<SystemSample, double?> Read;
+            public Func<SystemSample, string> Format;   // 값 글자를 따로 만들 때(막대 없음)
             public OutlinedText Value;
             public Border Fill;
             public FrameworkElement Cell;
@@ -38,11 +39,23 @@ namespace ClockWidget
             Add("GPU", "%", delegate { return cfg.SysGpu; }, delegate(SystemSample s) { return s.Gpu; });
             Add("GPU 온도", "°C", delegate { return cfg.SysGpuTemp; }, delegate(SystemSample s) { return s.GpuTemp; });
             Add("PC 온도", "°C", delegate { return cfg.SysPcTemp; }, delegate(SystemSample s) { return s.PcTemp; });
+            Add("VRAM", "%", delegate { return cfg.SysVram; }, delegate(SystemSample s) { return s.Vram; });
+            Add("네트워크", "", delegate { return cfg.SysNet; }, delegate(SystemSample s) { return s.NetDown; });
+            meters[meters.Count - 1].Format = delegate(SystemSample s) { return "↓" + Speed(s.NetDown) + " ↑" + Speed(s.NetUp); };
             monitor = new SystemMonitor(delegate(SystemSample s)
             {
                 clock.Dispatcher.BeginInvoke(new Action(delegate { last = s; Show(); if (Updated != null) Updated(); }));
             });
             clock.IsVisibleChanged += delegate { monitor.Active = clock.IsVisible && cfg.ShowSystem; };
+        }
+
+        // 초당 바이트를 짧게 (850K, 1.2M)
+        static string Speed(double? bytes)
+        {
+            double b = bytes ?? 0;
+            if (b < 1000) return b.ToString("0") + "B";
+            if (b < 1000 * 1000) return (b / 1024).ToString(b < 10 * 1024 ? "0.0" : "0") + "K";
+            return (b / 1024 / 1024).ToString(b < 10 * 1024 * 1024 ? "0.0" : "0") + "M";
         }
 
         void Add(string name, string unit, Func<bool> enabled, Func<SystemSample, double?> read)
@@ -89,16 +102,26 @@ namespace ClockWidget
                 name.Opacity = style.Color == "" ? 0.8 : 1;
                 name.HorizontalAlignment = HorizontalAlignment.Left;
                 m.Value = Label("…");
-                DockPanel.SetDock(m.Value, Dock.Right);
                 DockPanel line = new DockPanel();
-                line.Children.Add(m.Value);
-                line.Children.Add(name);
                 StackPanel cell = new StackPanel();
                 cell.Width = barWidth;
                 cell.Margin = new Thickness(6, 3, 6, 3);
-                cell.Children.Add(line);
+                if (m.Format == null)
+                {
+                    DockPanel.SetDock(m.Value, Dock.Right);
+                    line.Children.Add(m.Value);
+                    line.Children.Add(name);
+                    cell.Children.Add(line);
+                }
+                else
+                {
+                    // 값이 길어서 이름 아래 줄에 씀
+                    cell.Children.Add(name);
+                    m.Value.HorizontalAlignment = HorizontalAlignment.Left;
+                    cell.Children.Add(m.Value);
+                }
                 m.Fill = null;
-                if (cfg.SysBars)
+                if (cfg.SysBars && m.Format == null)
                 {
                     double height = Math.Max(2, Math.Round(size / 4));
                     Border track = Bar(fg, barWidth, height);
@@ -146,9 +169,10 @@ namespace ClockWidget
                 if (hide) continue;
                 shown++;
                 if (v == null) continue;
-                m.Value.Text = v.Value.ToString("0") + m.Unit;
+                m.Value.Text = m.Format != null ? m.Format(last) : v.Value.ToString("0") + m.Unit;
                 if (m.Fill != null) m.Fill.Width = barWidth * Math.Min(100, v.Value) / 100;
                 if (m.Name == "RAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.RamUsedGb, last.RamTotalGb);
+                if (m.Name == "VRAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.VramUsedGb, last.VramTotalGb);
             }
             bool side = !cfg.Freeform && (cfg.SystemDock == "Left" || cfg.SystemDock == "Right");
             grid.Columns = Math.Max(1, Math.Min(shown, cfg.Vertical || side ? 1 : cfg.SystemColumns));

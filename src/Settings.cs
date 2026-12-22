@@ -63,6 +63,41 @@ namespace ClockWidget
         public string Icon = "";    // 직접 고른 아이콘(설정 폴더 기준 상대 경로)
     }
 
+    class DDay
+    {
+        public string Id = Guid.NewGuid().ToString("N");
+        public string Name = "";
+        public DateTime Date = DateTime.Today;
+        public bool Yearly;         // 생일처럼 매년 돌아옴
+
+        // 다음에 올 날짜(매년이면 올해나 내년)
+        public DateTime Next(DateTime today)
+        {
+            if (!Yearly) return Date.Date;
+            DateTime d = SameDay(Date, today.Year);
+            return d >= today.Date ? d : SameDay(Date, today.Year + 1);
+        }
+
+        static DateTime SameDay(DateTime d, int year)
+        {
+            return new DateTime(year, d.Month, Math.Min(d.Day, DateTime.DaysInMonth(year, d.Month)));
+        }
+
+        // D-12, D-Day, D+3
+        public string Count(DateTime today)
+        {
+            int n = (int)(Next(today) - today.Date).TotalDays;
+            return n == 0 ? "D-Day" : n > 0 ? "D-" + n : "D+" + (-n);
+        }
+    }
+
+    class CheckItem
+    {
+        public string Id = Guid.NewGuid().ToString("N");
+        public string Text = "";
+        public bool Done;
+    }
+
     // 저장해 둔 위젯 상태 하나. Data는 settings.json과 같은 꼴(알람, 언어 제외)
     class Preset
     {
@@ -105,13 +140,18 @@ namespace ClockWidget
         {
             new string[] { "Time", "시간" }, new string[] { "Date", "날짜" }, new string[] { "Day", "요일" },
             new string[] { "Alarm", "다음 알람" }, new string[] { "Watch", "스톱워치" },
-            new string[] { "System", "시스템 사용량" }, new string[] { "Shortcut", "바로가기 이름" }
+            new string[] { "System", "시스템 사용량" }, new string[] { "Shortcut", "바로가기 이름" },
+            new string[] { "Analog", "아날로그 시계" }, new string[] { "Calendar", "달력" }, new string[] { "DDay", "D-day" },
+            new string[] { "Checklist", "체크리스트" }, new string[] { "Weather", "날씨" }, new string[] { "Media", "재생 중인 곡" }
         };
         public readonly Dictionary<string, TextStyle> Styles = new Dictionary<string, TextStyle>
         {
             { "Time", new TextStyle(56, "Light") }, { "Date", new TextStyle(16, "Normal") }, { "Day", new TextStyle(16, "Normal") },
             { "Alarm", new TextStyle(13, "Normal") }, { "Watch", new TextStyle(34, "Light") },
-            { "System", new TextStyle(12, "Normal") }, { "Shortcut", new TextStyle(11, "Normal") }
+            { "System", new TextStyle(12, "Normal") }, { "Shortcut", new TextStyle(11, "Normal") },
+            { "Analog", new TextStyle(120, "Normal") },     // 크기는 시계 지름
+            { "Calendar", new TextStyle(12, "Normal") }, { "DDay", new TextStyle(14, "Normal") },
+            { "Checklist", new TextStyle(13, "Normal") }, { "Weather", new TextStyle(14, "Normal") }, { "Media", new TextStyle(12, "Normal") }
         };
         public string DateFormat = "Korean", DayFormat = "Full";
         public string DayPlace = "Right";       // 날짜를 기준으로 한 요일 자리
@@ -130,8 +170,34 @@ namespace ClockWidget
         public string SystemDock = "Bottom";
         public string BarColor = "";            // 비어 있으면 시스템 사용량 글자 색을 따름
         public int SystemColumns = 3;
+        public bool SysVram, SysNet;
+
+        // 추가 블록
+        public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;
+        public string InfoDock = "Right";           // 자동 배치에서 달력·D-day·체크리스트·날씨·곡 칸의 자리
+        public string AnalogFace = "Classic";
+        public string AnalogAccent = "#E5484D";     // 초침 색
+        public bool CalendarHolidays = true;
+        public string WeekStart = "Sun";            // Sun, Mon
+        public bool ChecklistHideDone;
+        public string WeatherPlace = "";
+        public double WeatherLat, WeatherLon;
+
+        // 동작
+        public string HotkeyToggle = "Ctrl+Alt+C", HotkeySettings = "", HotkeyStopwatch = "", HotkeyPreset = "";
+        public string FullscreenMode = "None";      // None, Hide(숨기기), Top(맨 위에)
+        public bool CheckUpdates = true;
+
+        // 프리셋에 담지 않는 값(모양이 아니라 내 정보나 동작)
+        static readonly string[] NotInPreset =
+        {
+            "Language", "WeatherPlace", "WeatherLat", "WeatherLon",
+            "HotkeyToggle", "HotkeySettings", "HotkeyStopwatch", "HotkeyPreset", "FullscreenMode", "CheckUpdates"
+        };
 
         public readonly List<Alarm> Alarms = new List<Alarm>();
+        public readonly List<DDay> DDays = new List<DDay>();
+        public readonly List<CheckItem> Checklist = new List<CheckItem>();
         public readonly List<Shortcut> Shortcuts = new List<Shortcut>();
         public readonly List<Preset> Presets = new List<Preset>();
         bool dirty;
@@ -172,6 +238,20 @@ namespace ClockWidget
                         p.Data = (Dictionary<string, object>)data;
                         s.Presets.Add(p);
                     }
+                }
+                foreach (Dictionary<string, object> a in Records(d, "DDays"))
+                {
+                    DDay x = new DDay();
+                    DateTime date;
+                    x.Id = Get(a, "Id", x.Id); x.Name = Get(a, "Name", ""); x.Yearly = Get(a, "Yearly", false);
+                    if (DateTime.TryParseExact(Get(a, "Date", ""), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) x.Date = date;
+                    s.DDays.Add(x);
+                }
+                foreach (Dictionary<string, object> a in Records(d, "Checklist"))
+                {
+                    CheckItem x = new CheckItem();
+                    x.Id = Get(a, "Id", x.Id); x.Text = Get(a, "Text", ""); x.Done = Get(a, "Done", false);
+                    s.Checklist.Add(x);
                 }
                 if (d.TryGetValue("Alarms", out list) && list is IEnumerable)
                 {
@@ -220,15 +300,17 @@ namespace ClockWidget
         public Dictionary<string, object> Snapshot()
         {
             Dictionary<string, object> d = Write();
-            d.Remove("Language");
+            foreach (string k in NotInPreset) d.Remove(k);
             return d;
         }
 
         public void ApplySnapshot(Dictionary<string, object> d)
         {
-            string language = Language;
+            // 프리셋에 담지 않는 값은 예전 프리셋에 들어 있어도 지금 값을 지킴
+            Dictionary<string, object> keep = new Dictionary<string, object>();
+            foreach (string k in NotInPreset) keep[k] = GetType().GetField(k).GetValue(this);
             ReadFields(this, d);
-            Language = language;
+            foreach (KeyValuePair<string, object> k in keep) GetType().GetField(k.Key).SetValue(this, k.Value);
             if (d.ContainsKey("Styles")) ReadStyles(this, d);
             ReadShortcuts(this, d);
         }
@@ -363,8 +445,22 @@ namespace ClockWidget
                 x["Id"] = p.Id; x["Name"] = p.Name; x["Data"] = p.Data;
                 presets.Add(x);
             }
+            List<object> ddays = new List<object>();
+            foreach (DDay x in DDays)
+            {
+                Dictionary<string, object> o = new Dictionary<string, object>();
+                o["Id"] = x.Id; o["Name"] = x.Name; o["Date"] = x.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); o["Yearly"] = x.Yearly;
+                ddays.Add(o);
+            }
+            List<object> checks = new List<object>();
+            foreach (CheckItem x in Checklist)
+            {
+                Dictionary<string, object> o = new Dictionary<string, object>();
+                o["Id"] = x.Id; o["Text"] = x.Text; o["Done"] = x.Done;
+                checks.Add(o);
+            }
             Dictionary<string, object> d = Write();
-            d["Alarms"] = alarms; d["Presets"] = presets;
+            d["Alarms"] = alarms; d["Presets"] = presets; d["DDays"] = ddays; d["Checklist"] = checks;
             try
             {
                 Directory.CreateDirectory(Folder);

@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace ClockWidget
 {
@@ -106,15 +107,36 @@ namespace ClockWidget
         public void Attach(Brush frame)
         {
             Dictionary<string, Point> saved = Read();
+            List<Block> fresh = new List<Block>();
             panel.Children.Clear();
             foreach (Block b in blocks)
             {
                 foreach (FrameworkElement p in b.Parts) { Detach(p); b.Holder.Children.Add(p); }
                 Point pos;
-                FreePanel.SetPos(b.Wrapper, saved.TryGetValue(b.Key, out pos) ? pos : new Point());
+                if (saved.TryGetValue(b.Key, out pos)) FreePanel.SetPos(b.Wrapper, pos);
+                else fresh.Add(b);
                 panel.Children.Add(b.Wrapper);
             }
+            // 자리가 없는 블록(새 기능)은 크기를 잰 뒤에 다른 블록 아래에 차례로 둠
+            if (fresh.Count > 0) panel.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate { PlaceFresh(fresh); }));
             SetEditing(editing, frame);
+        }
+
+        void PlaceFresh(List<Block> fresh)
+        {
+            if (!panel.Children.Contains(fresh[0].Wrapper)) return;     // 그사이 자동 배치로 돌아감
+            double bottom = 0;
+            foreach (Block b in blocks)
+                if (!fresh.Contains(b) && FreePanel.Shown(b.Wrapper)) bottom = Math.Max(bottom, FreePanel.GetPos(b.Wrapper).Y + b.Wrapper.DesiredSize.Height);
+            Dictionary<string, Point> saved = Read();
+            foreach (Block b in fresh)
+            {
+                Point pos = new Point(0, Math.Round(bottom + 8));
+                FreePanel.SetPos(b.Wrapper, pos);
+                saved[b.Key] = pos;
+                if (FreePanel.Shown(b.Wrapper)) bottom = pos.Y + b.Wrapper.DesiredSize.Height;
+            }
+            Write(saved);
         }
 
         // 블록에서 꺼냄 (자동 배치로 돌아갈 때). 원래 자리에 넣는 일은 호출한 쪽에서 함

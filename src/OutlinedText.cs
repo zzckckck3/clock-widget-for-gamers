@@ -34,7 +34,14 @@ namespace ClockWidget
         }
 
         // 추가한 글꼴(./fonts/...)은 설정 폴더를 기준으로 찾음. 파일이 없으면 뒤의 글꼴로 대신함
-        public static FontFamily FamilyOf(TextStyle s) { return FontFiles.Family(s.Font + ", Segoe UI, Malgun Gothic"); }
+        public static FontFamily FamilyOf(TextStyle s) { return FontFiles.Family(s.Font + ", Segoe UI, Malgun Gothic, Segoe UI Symbol"); }
+
+        // 글자 모양은 그대로 두고 색만 바꿈(달력의 일요일 등). Apply 뒤에 부름
+        public void Tint(Brush b)
+        {
+            fill = b;
+            InvalidateVisual();
+        }
 
         public static string ColorOf(Settings cfg, string kind)
         {

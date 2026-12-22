@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace ClockWidget
+{
+    // 위젯 안의 작은 칸들이 함께 쓰는 도구
+    static class Blocks
+    {
+        public static OutlinedText Text(Settings cfg, string kind, string text, double ratio)
+        {
+            OutlinedText t = new OutlinedText();
+            t.Apply(cfg, kind, ratio, false);
+            t.Text = text;
+            return t;
+        }
+
+        // 위젯을 끄는 동작과 겹치지 않게 누름을 처리함
+        public static void OnClick(UIElement e, Action run)
+        {
+            e.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs a) { a.Handled = true; };
+            e.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs a) { a.Handled = true; run(); };
+        }
+
+        // 누를 수 있는 글자. 마우스를 올리면 조금 진해짐
+        public static FrameworkElement Clickable(OutlinedText t, Action run, double padding)
+        {
+            Border b = new Border();
+            b.Child = t;
+            b.Padding = new Thickness(padding, 0, padding, 0);
+            b.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+            b.Cursor = Cursors.Hand;
+            b.Opacity = 0.75;
+            b.MouseEnter += delegate { b.Opacity = 1; };
+            b.MouseLeave += delegate { b.Opacity = 0.75; };
+            OnClick(b, run);
+            return b;
+        }
+
+        public static Brush Faded(string hex, double opacity)
+        {
+            SolidColorBrush b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            b.Opacity = opacity;
+            b.Freeze();
+            return b;
+        }
+    }
+
+    // ---------- 미니 달력 ----------
+    class CalendarView
+    {
+        const string SundayColor = "#F0525A", SaturdayColor = "#4C8DF6";
+
+        readonly Settings cfg;
+        public readonly StackPanel Root = new StackPanel();
+        DateTime month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        DateTime today = DateTime.Today;
+
+        public CalendarView(Settings cfg) { this.cfg = cfg; }
+
+        // 날짜가 바뀌면 다시 그림. 보고 있던 달이 이번 달이었으면 새 달로 넘어감
+        public void Tick(DateTime now)
+        {
+            if (now.Date == today) return;
+            if (month.Year == today.Year && month.Month == today.Month) month = new DateTime(now.Year, now.Month, 1);
+            today = now.Date;
+            Render();
+        }
+
+        public void Render()
+        {
+            Root.Children.Clear();
+            Root.Visibility = cfg.ShowCalendar ? Visibility.Visible : Visibility.Collapsed;
+            if (!cfg.ShowCalendar) return;
+            TextStyle style = cfg.Styles["Calendar"];
+            double size = style.Size, cellW = Math.Round(size * 2.2), cellH = Math.Round(size * 1.9);
+            string fg = OutlinedText.ColorOf(cfg, "Calendar");
+            Root.RenderTransform = new TranslateTransform(style.OffsetX, style.OffsetY);
+
+            // 머리: ‹ 2026년 12월 ›  (가운데를 누르면 이번 달)
+            DockPanel head = new DockPanel();
+            head.Margin = new Thickness(0, 0, 0, size * 0.3);
+            FrameworkElement prev = Blocks.Clickable(Blocks.Text(cfg, "Calendar", "‹", 1.3), delegate { Move(-1); }, size * 0.4);
+            FrameworkElement next = Blocks.Clickable(Blocks.Text(cfg, "Calendar", "›", 1.3), delegate { Move(1); }, size * 0.4);
+            DockPanel.SetDock(prev, Dock.Left);
+            DockPanel.SetDock(next, Dock.Right);
+            string title = L.English ? month.ToString("MMMM yyyy", CultureInfo.InvariantCulture) : month.Year + "년 " + month.Month + "월";
+            OutlinedText titleText = Blocks.Text(cfg, "Calendar", title, 1.1);
+            titleText.HorizontalAlignment = HorizontalAlignment.Center;
+            titleText.VerticalAlignment = VerticalAlignment.Center;
+            FrameworkElement titleBox = Blocks.Clickable(titleText, delegate { month = new DateTime(today.Year, today.Month, 1); Render(); }, 0);
+            titleBox.ToolTip = L.T("이번 달로");
+            head.Children.Add(prev);
+            head.Children.Add(next);
+            head.Children.Add(titleBox);
+            Root.Children.Add(head);
+
+            int first = cfg.WeekStart == "Mon" ? 1 : 0;
+            Grid grid = new Grid();
+            for (int i = 0; i < 7; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(cellW) });
+            // 요일 이름
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(cellH * 0.9) });
+            for (int i = 0; i < 7; i++)
+            {
+                int day = (first + i) % 7;
+                string name = L.Day(day, false);
+                if (L.English) name = name.Substring(0, 2);
+                OutlinedText t = Blocks.Text(cfg, "Calendar", name, 0.85);
+                t.Opacity = 0.7;
+                if (day == 0) t.Tint(Program.MakeBrush(SundayColor));
+                if (day == 6) t.Tint(Program.MakeBrush(SaturdayColor));
+                Place(grid, t, 0, i);
+            }
+            // 날짜
+            DateTime start = month.AddDays(-(((int)month.DayOfWeek - first + 7) % 7));
+            DateTime end = month.AddMonths(1);
+            Dictionary<DateTime, List<string>> marks = DDayMarks();
+            int row = 1;
+            for (DateTime d = start; d < end || (d - start).Days % 7 != 0; d = d.AddDays(1))
+            {
+                int col = (d - start).Days % 7;
+                if (col == 0) { grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(cellH) }); row = grid.RowDefinitions.Count - 1; }
+                string holiday = cfg.CalendarHolidays ? Holidays.NameOf(d) : null;
+                List<string> notes = new List<string>();
+                if (holiday != null) notes.Add(L.T(holiday));
+                List<string> dd;
+                if (marks.TryGetValue(d, out dd)) notes.AddRange(dd);
+
+                Grid cell = new Grid();
+                if (d == today)
+                {
+                    Ellipse dot = new Ellipse();
+                    dot.Width = dot.Height = Math.Min(cellW, cellH) * 0.92;
+                    dot.Fill = Blocks.Faded(fg, 0.28);
+                    cell.Children.Add(dot);
+                }
+                OutlinedText num = Blocks.Text(cfg, "Calendar", d.Day.ToString(), 1);
+                num.HorizontalAlignment = HorizontalAlignment.Center;
+                num.VerticalAlignment = VerticalAlignment.Center;
+                if (d.DayOfWeek == DayOfWeek.Sunday || holiday != null) num.Tint(Program.MakeBrush(SundayColor));
+                else if (d.DayOfWeek == DayOfWeek.Saturday) num.Tint(Program.MakeBrush(SaturdayColor));
+                if (d.Month != month.Month) num.Opacity = 0.35;
+                cell.Children.Add(num);
+                if (dd != null)
+                {
+                    // D-day가 있는 날은 숫자 아래에 점
+                    Ellipse mark = new Ellipse();
+                    mark.Width = mark.Height = Math.Max(3, size * 0.25);
+                    mark.Fill = Program.MakeBrush(fg);
+                    mark.VerticalAlignment = VerticalAlignment.Bottom;
+                    mark.Margin = new Thickness(0, 0, 0, size * 0.05);
+                    cell.Children.Add(mark);
+                }
+                if (notes.Count > 0)
+                {
+                    cell.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+                    cell.ToolTip = string.Join("\n", notes.ToArray());
+                }
+                Place(grid, cell, row, col);
+            }
+            Root.Children.Add(grid);
+        }
+
+        Dictionary<DateTime, List<string>> DDayMarks()
+        {
+            Dictionary<DateTime, List<string>> d = new Dictionary<DateTime, List<string>>();
+            foreach (DDay x in cfg.DDays)
+            {
+                // 매년 돌아오는 날은 보고 있는 달의 해에 맞춤
+                DateTime day = x.Yearly ? x.Next(new DateTime(month.Year, 1, 1)) : x.Date.Date;
+                List<string> list;
+                if (!d.TryGetValue(day, out list)) d[day] = list = new List<string>();
+                list.Add(x.Name.Trim() != "" ? x.Name : "D-day");
+            }
+            return d;
+        }
+
+        void Move(int months)
+        {
+            month = month.AddMonths(months);
+            Render();
+        }
+
+        static void Place(Grid g, UIElement e, int row, int col)
+        {
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, col);
+            g.Children.Add(e);
+        }
+    }
+
+    // ---------- D-day ----------
+    class DDayView
+    {
+        readonly Settings cfg;
+        readonly Action edit;
+        public readonly StackPanel Root = new StackPanel();
+        DateTime today = DateTime.Today;
+
+        public DDayView(Settings cfg, Action edit) { this.cfg = cfg; this.edit = edit; }
+
+        public void Tick(DateTime now)
+        {
+            if (now.Date == today) return;
+            today = now.Date;
+            Render();
+        }
+
+        public void Render()
+        {
+            Root.Children.Clear();
+            Root.Visibility = cfg.ShowDDay ? Visibility.Visible : Visibility.Collapsed;
+            if (!cfg.ShowDDay) return;
+            TextStyle style = cfg.Styles["DDay"];
+            Root.RenderTransform = new TranslateTransform(style.OffsetX, style.OffsetY);
+            if (cfg.DDays.Count == 0)
+            {
+                OutlinedText hint = Blocks.Text(cfg, "DDay", L.T("D-day 추가..."), 0.9);
+                Root.Children.Add(Blocks.Clickable(hint, edit, 0));
+                return;
+            }
+            // 다가오는 날을 가까운 순으로, 지난 날은 그 뒤에
+            List<DDay> list = new List<DDay>(cfg.DDays);
+            list.Sort(delegate(DDay a, DDay b)
+            {
+                double x = (a.Next(today) - today).TotalDays, y = (b.Next(today) - today).TotalDays;
+                if ((x >= 0) != (y >= 0)) return x >= 0 ? -1 : 1;
+                return x >= 0 ? x.CompareTo(y) : y.CompareTo(x);
+            });
+            foreach (DDay x in list)
+            {
+                OutlinedText count = Blocks.Text(cfg, "DDay", x.Count(today), 1);
+                OutlinedText name = Blocks.Text(cfg, "DDay", x.Name.Trim() != "" ? x.Name : "D-day", 1);
+                name.Opacity = cfg.Styles["DDay"].Color == "" ? 0.85 : 1;
+                name.Margin = new Thickness(0, 0, style.Size * 1.2, 0);
+                DockPanel.SetDock(count, Dock.Right);
+                DockPanel line = new DockPanel();
+                line.Margin = new Thickness(0, 1, 0, 1);
+                line.Children.Add(count);
+                line.Children.Add(name);
+                line.ToolTip = x.Next(today).ToString(L.English ? "MMM d, yyyy" : "yyyy년 M월 d일", L.English ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("ko-KR"));
+                line.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+                Root.Children.Add(line);
+            }
+        }
+    }
+
+    // ---------- 체크리스트 ----------
+    class ChecklistView
+    {
+        readonly Settings cfg;
+        readonly Action edit;
+        public readonly StackPanel Root = new StackPanel();
+        public event Action Changed;
+
+        public ChecklistView(Settings cfg, Action edit) { this.cfg = cfg; this.edit = edit; }
+
+        public void Render()
+        {
+            Root.Children.Clear();
+            Root.Visibility = cfg.ShowChecklist ? Visibility.Visible : Visibility.Collapsed;
+            if (!cfg.ShowChecklist) return;
+            TextStyle style = cfg.Styles["Checklist"];
+            Root.RenderTransform = new TranslateTransform(style.OffsetX, style.OffsetY);
+            int shown = 0;
+            foreach (CheckItem item in cfg.Checklist)
+            {
+                if (item.Done && cfg.ChecklistHideDone) continue;
+                CheckItem x = item;
+                OutlinedText t = Blocks.Text(cfg, "Checklist", (x.Done ? "☑ " : "☐ ") + x.Text, 1);
+                t.Opacity = x.Done ? 0.45 : 1;
+                Border line = new Border();
+                line.Child = t;
+                line.Margin = new Thickness(0, 1, 0, 1);
+                line.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+                line.Cursor = Cursors.Hand;
+                line.ToolTip = x.Done ? L.T("누르면 다시 할 일로") : L.T("누르면 완료");
+                Blocks.OnClick(line, delegate
+                {
+                    x.Done = !x.Done;
+                    cfg.Dirty = true;
+                    Render();
+                    if (Changed != null) Changed();
+                });
+                Root.Children.Add(line);
+                shown++;
+            }
+            if (shown == 0)
+            {
+                string text = cfg.Checklist.Count == 0 ? L.T("할 일 추가...") : L.T("모두 끝냈습니다 ✓");
+                Root.Children.Add(Blocks.Clickable(Blocks.Text(cfg, "Checklist", text, 0.9), edit, 0));
+            }
+        }
+    }
+}
