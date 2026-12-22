@@ -1,0 +1,42 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="바로가기 편집" Width="480" Height="580" ResizeMode="NoResize" AllowDrop="True"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI, Malgun Gothic" FontSize="14" Background="#FAFAFC">
+  <DockPanel Margin="20,16">
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="추가" FontWeight="SemiBold" FontSize="16"/>
+      <DockPanel Margin="0,8,0,0">
+        <TextBlock Text="프로그램" Width="70" VerticalAlignment="Center"/>
+        <Button x:Name="AddFile" Content="프로그램 선택..." Padding="16,5" HorizontalAlignment="Left"/>
+      </DockPanel>
+      <DockPanel Margin="0,8,0,0">
+        <TextBlock Text="웹사이트" Width="70" VerticalAlignment="Center"/>
+        <Button x:Name="AddUrl" DockPanel.Dock="Right" Content="추가" Padding="18,5" Margin="8,0,0,0" IsDefault="True"/>
+        <TextBox x:Name="Url" VerticalContentAlignment="Center"/>
+      </DockPanel>
+      <TextBlock Text="바탕화면 아이콘이나 브라우저 주소를 시계 위로 끌어다 놓아도 됩니다." FontSize="12" Foreground="#6B7280" Margin="0,6,0,0"/>
+      <Border Height="1" Background="#DDDFE5" Margin="0,12,0,10"/>
+      <TextBlock Text="목록" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
+      <TextBlock x:Name="Empty" Text="등록된 바로가기가 없습니다." Foreground="#6B7280"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom">
+      <Border Height="1" Background="#DDDFE5" Margin="0,10,0,10"/>
+      <DockPanel Margin="0,4"><TextBlock Text="아이콘 크기" Width="100" VerticalAlignment="Center"/>
+        <TextBlock x:Name="SizeV" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+        <Slider x:Name="Size" Minimum="16" Maximum="96" LargeChange="8" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="0,4"><TextBlock x:Name="ColumnsT" Width="100" VerticalAlignment="Center"/>
+        <TextBlock x:Name="ColumnsV" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+        <Slider x:Name="Columns" Minimum="1" Maximum="12" LargeChange="1" VerticalAlignment="Center"/></DockPanel>
+      <DockPanel Margin="0,4"><TextBlock Text="칸 위치" Width="100" VerticalAlignment="Center"/>
+        <ComboBox x:Name="Dock" Width="110" SelectedIndex="0">
+          <ComboBoxItem Content="아래" Tag="Bottom"/><ComboBoxItem Content="위" Tag="Top"/>
+          <ComboBoxItem Content="왼쪽" Tag="Left"/><ComboBoxItem Content="오른쪽" Tag="Right"/>
+        </ComboBox>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <CheckBox x:Name="Names" Content="이름 표시" VerticalAlignment="Center"/>
+          <CheckBox x:Name="Plus" Content="+ 칸 표시" Margin="16,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel></DockPanel>
+    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="List"/></ScrollViewer>
+  </DockPanel>
+</Window>

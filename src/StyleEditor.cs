@@ -1,16 +1,28 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace ClockWidget
 {
-    // 색상·배경 설정 창
+    public class FontItem
+    {
+        readonly string name;
+        readonly FontFamily family;
+        public FontItem(string name, FontFamily family) { this.name = name; this.family = family; }
+        public string Name { get { return name; } }
+        public FontFamily Family { get { return family; } }
+        public override string ToString() { return name; }
+    }
+
+    // 설정 창
     class StyleEditor
     {
         // 이름, 바탕색, 어울리는 글자색
@@ -30,24 +42,69 @@ namespace ClockWidget
             "<ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border></ControlTemplate>";
 
         readonly Settings cfg;
-        readonly Action colorsChanged, photoChanged;
+        readonly Action colorsChanged, photoChanged, layoutChanged;
+        readonly List<Toggle> toggles;
+        readonly SystemView system;
+        readonly Action<string> setLanguage;
+        readonly List<KeyValuePair<CheckBox, Toggle>> checks = new List<KeyValuePair<CheckBox, Toggle>>();
         Window win;
-        bool editText, syncing;
+        string editing = "Back";    // 색상 탭에서 고치는 색. "글자:Date", "테두리:Date" 꼴도 있음
+        string kind = "Time";       // 글자 탭에서 고치는 글자
+        bool syncing;
 
-        public StyleEditor(Settings cfg, Action colorsChanged, Action photoChanged)
+        public StyleEditor(Settings cfg, Action colorsChanged, Action photoChanged, Action layoutChanged, List<Toggle> toggles, SystemView system, Action<string> setLanguage)
         {
             this.cfg = cfg;
             this.colorsChanged = colorsChanged;
             this.photoChanged = photoChanged;
+            this.layoutChanged = layoutChanged;
+            this.toggles = toggles;
+            this.setLanguage = setLanguage;
+            this.system = system;
+            system.Updated += delegate { if (win != null) SyncNote(); };
         }
 
         T Find<T>(string name) where T : class { return win.FindName(name) as T; }
 
         string Target
         {
-            get { return editText ? cfg.TextColor : cfg.BackColor; }
-            set { if (editText) cfg.TextColor = value; else cfg.BackColor = value; }
+            get
+            {
+                string k = KindOf("글자:");
+                if (k != null) return OutlinedText.ColorOf(cfg, k);
+                k = KindOf("테두리:");
+                if (k != null) return cfg.Styles[k].OutlineColor;
+                if (editing == "Text") return cfg.TextColor;
+                if (editing == "Border") return cfg.BorderColor;
+                if (editing == "Bar") return cfg.BarColor != "" ? cfg.BarColor : OutlinedText.ColorOf(cfg, "System");
+                return cfg.BackColor;
+            }
+            set
+            {
+                string text = KindOf("글자:"), outline = KindOf("테두리:");
+                if (text != null) cfg.Styles[text].Color = value;
+                else if (outline != null)
+                {
+                    TextStyle s = cfg.Styles[outline];
+                    s.OutlineColor = value;
+                    cfg.ShowOutline = true;
+                    if (s.OutlineWidth == 0) s.OutlineWidth = Math.Max(1, Math.Round(s.Size / 28)); // 색을 골랐는데 안 보이는 일이 없게 함
+                }
+                else if (editing == "Text") cfg.TextColor = value;
+                else if (editing == "Bar") { cfg.BarColor = value; cfg.SysBars = true; }
+                else if (editing == "Border")
+                {
+                    cfg.BorderColor = value;
+                    cfg.ShowBorder = true;
+                    if (cfg.BorderWidth == 0) cfg.BorderWidth = 2;
+                }
+                else cfg.BackColor = value;
+            }
         }
+
+        string KindOf(string prefix) { return editing.StartsWith(prefix) ? editing.Substring(prefix.Length) : null; }
+
+        TextStyle Style { get { return cfg.Styles[kind]; } }
 
         void Apply(Action notify)
         {
@@ -59,7 +116,7 @@ namespace ClockWidget
         void SetTarget(string hex) { Target = hex.ToUpperInvariant(); Apply(colorsChanged); }
 
         // 설정 값을 화면에 반영
-        void Sync()
+        public void Sync()
         {
             if (win == null) return;
             syncing = true;
@@ -69,14 +126,227 @@ namespace ClockWidget
                 SetChannel("R", c.R); SetChannel("G", c.G); SetChannel("B", c.B);
                 Find<TextBox>("Hex").Text = Target;
                 Find<Border>("Preview").Background = Program.MakeBrush(Target);
-                Find<Slider>("Trans").Value = cfg.Transparency;
-                Find<TextBlock>("TransV").Text = cfg.Transparency.ToString("0") + "%";
-                Find<Slider>("Tint").Value = cfg.PhotoTint;
-                Find<TextBlock>("TintV").Text = cfg.PhotoTint.ToString("0") + "%";
+                foreach (KeyValuePair<CheckBox, Toggle> c2 in checks) c2.Key.IsChecked = c2.Value.Get();
+                SelectTag("ColorTarget", editing);
+                SelectTag("Kind", kind);
+                SelectTag("Weight", Style.Weight);
+                SelectTag("SystemDock", cfg.SystemDock);
+                SelectTag("DateFormat", cfg.DateFormat);
+                SelectTag("DayFormat", !L.English ? cfg.DayFormat :
+                    cfg.DayFormat == "English" ? "Short" : cfg.DayFormat == "EnglishFull" ? "Full" : cfg.DayFormat);
+                SelectTag("Language", cfg.Language);
+                SelectTag("DayPlace", cfg.DayPlace);
+                SelectTag("DatePlace", cfg.DatePlace);
+                foreach (FontItem f in Find<ComboBox>("Font").Items)
+                    if (f.Family.Source == Style.Font) { Find<ComboBox>("Font").SelectedItem = f; break; }
+                SetSlider("ClockSize", Style.Size, "");
+                SetSlider("Outline", Style.OutlineWidth, "");
+                SetSlider("ShiftX", Style.OffsetX, "");
+                SetSlider("ShiftY", Style.OffsetY, "");
+                Find<Border>("ColorPreview").Background = Program.MakeBrush(OutlinedText.ColorOf(cfg, kind));
+                Find<CheckBox>("ColorFollow").IsChecked = Style.Color == "";
+                Find<CheckBox>("BarFollow").IsChecked = cfg.BarColor == "";
+                Find<Border>("OutlinePreview").Background = Program.MakeBrush(Style.OutlineColor);
+                Visibility full = kind == "Shortcut" ? Visibility.Collapsed : Visibility.Visible;
+                Find<UIElement>("OutlineRows").Visibility = full;
+                Find<UIElement>("ShiftRows").Visibility = full;
+                SetSlider("MinWidth", cfg.MinWidth, "");
+                SetSlider("MinHeight", cfg.MinHeight, "");
+                if (cfg.MinWidth == 0) Find<TextBlock>("MinWidthV").Text = L.T("자동");
+                if (cfg.MinHeight == 0) Find<TextBlock>("MinHeightV").Text = L.T("자동");
+                SetSlider("Scale", Math.Round(cfg.Scale * 100), "%");
+                SetSlider("OffsetX", cfg.OffsetX, "");
+                SetSlider("OffsetY", cfg.OffsetY, "");
+                foreach (ToggleButton b in Find<Panel>("Align").Children) b.IsChecked = (string)b.Tag == cfg.AlignX + "," + cfg.AlignY;
+                SetSlider("SystemColumns", cfg.SystemColumns, L.T("개"));
+                Find<CheckBox>("ShowSystem").IsChecked = cfg.ShowSystem;
+                SyncNote();
+                SetSlider("Trans", cfg.Transparency, "%");
+                SetSlider("Tint", cfg.PhotoTint, "%");
+                SetSlider("Radius", cfg.CornerRadius, "");
+                SetSlider("Edge", cfg.BorderWidth, "");
+                SetSlider("EdgeTrans", cfg.BorderTransparency, "%");
+                foreach (int bit in CornerBits) Find<CheckBox>("Corner" + bit).IsChecked = (cfg.Corners & bit) != 0;
+                Find<Border>("EdgePreview").Background = Program.MakeBrush(cfg.BorderColor);
                 Find<UIElement>("TintRow").IsEnabled = cfg.Photo != "";
                 Find<Button>("PhotoClear").IsEnabled = cfg.Photo != "";
             }
             finally { syncing = false; }
+        }
+
+        static readonly int[] CornerBits = { 1, 2, 4, 8 };
+
+        void SetSlider(string name, double value, string unit)
+        {
+            Find<Slider>(name).Value = value;
+            Find<TextBlock>(name + "V").Text = value.ToString("0.#") + unit;
+        }
+
+        void SelectTag(string name, string tag)
+        {
+            foreach (ComboBoxItem i in Find<ComboBox>(name).Items) if ((string)i.Tag == tag) i.IsSelected = true;
+        }
+
+        void HookTag(string name, Action<string> set)
+        {
+            ComboBox c = Find<ComboBox>(name);
+            c.SelectionChanged += delegate
+            {
+                if (syncing || c.SelectedItem == null) return;
+                set((string)((ComboBoxItem)c.SelectedItem).Tag);
+                Apply(layoutChanged);
+            };
+        }
+
+        void SyncNote()
+        {
+            string missing = system.Unavailable;
+            Find<TextBlock>("SystemNote").Text = missing == ""
+                ? L.T("읽을 수 없는 항목은 자동으로 숨깁니다.")
+                : L.T("이 PC에서 읽을 수 없어 숨긴 항목: ") + missing;
+        }
+
+        // ---------- 켜기/끄기 ----------
+        CheckBox AddCheck(Panel panel, Toggle t)
+        {
+            CheckBox c = new CheckBox();
+            c.Content = L.T(t.Text);
+            c.Margin = new Thickness(0, 4, 6, 4);
+            c.Click += delegate { t.Set(c.IsChecked == true); Apply(layoutChanged); };
+            panel.Children.Add(c);
+            checks.Add(new KeyValuePair<CheckBox, Toggle>(c, t));
+            return c;
+        }
+
+        void BuildToggles()
+        {
+            checks.Clear();
+            List<string> groups = new List<string>();
+            foreach (Toggle t in toggles) if (!groups.Contains(t.Group)) groups.Add(t.Group);
+            foreach (string item in groups)
+            {
+                string group = item;
+                if (group == "시스템")
+                {
+                    foreach (Toggle t in toggles) if (t.Group == group) AddCheck(Find<Panel>("SystemToggles"), t);
+                    continue;
+                }
+                DockPanel head = new DockPanel();
+                head.Margin = new Thickness(0, 6, 0, 2);
+                if (group != "동작")
+                {
+                    AddAll(head, L.T("모두 끄기"), group, false);
+                    AddAll(head, L.T("모두 켜기"), group, true);
+                }
+                TextBlock title = new TextBlock();
+                title.Text = L.T(group);
+                title.FontWeight = FontWeights.SemiBold;
+                title.VerticalAlignment = VerticalAlignment.Center;
+                head.Children.Add(title);
+                UniformGrid grid = new UniformGrid();
+                grid.Columns = 3;
+                grid.Margin = new Thickness(0, 0, 0, 8);
+                foreach (Toggle t in toggles) if (t.Group == group) AddCheck(grid, t);
+                Find<Panel>("Toggles").Children.Add(head);
+                Find<Panel>("Toggles").Children.Add(grid);
+            }
+        }
+
+        void AddAll(DockPanel head, string text, string group, bool value)
+        {
+            Button b = new Button();
+            b.Content = text;
+            b.FontSize = 12;
+            b.Padding = new Thickness(8, 2, 8, 2);
+            b.Margin = new Thickness(6, 0, 0, 0);
+            DockPanel.SetDock(b, Dock.Right);
+            b.Click += delegate
+            {
+                foreach (Toggle t in toggles) if (t.Group == group) t.Set(value);
+                Apply(layoutChanged);
+            };
+            head.Children.Add(b);
+        }
+
+        void BuildAlign()
+        {
+            string[] xs = { "Left", "Center", "Right" }, ys = { "Top", "Center", "Bottom" };
+            string[] marks = { "↖", "↑", "↗", "←", "●", "→", "↙", "↓", "↘" };
+            for (int i = 0; i < 9; i++)
+            {
+                string x = xs[i % 3], y = ys[i / 3];
+                ToggleButton b = new ToggleButton();
+                b.Content = marks[i];
+                b.Tag = x + "," + y;
+                b.Margin = new Thickness(1);
+                b.Click += delegate { cfg.AlignX = x; cfg.AlignY = y; cfg.OffsetX = cfg.OffsetY = 0; Apply(layoutChanged); };
+                Find<Panel>("Align").Children.Add(b);
+            }
+        }
+
+        void BuildFonts()
+        {
+            List<FontItem> items = new List<FontItem>();
+            XmlLanguage korean = XmlLanguage.GetLanguage("ko-kr");
+            foreach (FontFamily f in Fonts.SystemFontFamilies)
+            {
+                string name;
+                if (!f.FamilyNames.TryGetValue(korean, out name)) name = f.Source;
+                items.Add(new FontItem(name, f));
+            }
+            items.Sort(delegate(FontItem a, FontItem b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCulture); });
+            ComboBox c = Find<ComboBox>("Font");
+            c.ItemsSource = items;
+            c.SelectionChanged += delegate
+            {
+                FontItem f = c.SelectedItem as FontItem;
+                if (syncing || f == null) return;
+                Style.Font = f.Family.Source;
+                Apply(layoutChanged);
+            };
+        }
+
+        void OpenTab(string header)
+        {
+            foreach (TabItem t in Find<TabControl>("Tabs").Items) if ((string)t.Header == L.T(header)) t.IsSelected = true;
+        }
+
+        void OpenColor(string target) { editing = target; OpenTab("색상"); Sync(); }
+        void OpenText(string newKind) { kind = newKind; OpenTab("글자"); Sync(); }
+
+        static void AddChoice(ComboBox c, string text, string tag)
+        {
+            ComboBoxItem i = new ComboBoxItem();
+            i.Content = text;
+            i.Tag = tag;
+            c.Items.Add(i);
+        }
+
+        void BuildTargets()
+        {
+            ComboBox target = Find<ComboBox>("ColorTarget"), kinds = Find<ComboBox>("Kind");
+            AddChoice(target, L.T("바탕"), "Back");
+            AddChoice(target, L.T("기본 글자 (모든 글자)"), "Text");
+            foreach (string[] k in Settings.TextKinds)
+            {
+                AddChoice(kinds, L.T(k[1]), k[0]);
+                AddChoice(target, L.T(k[1]) + L.T(" 글자"), "글자:" + k[0]);
+            }
+            AddChoice(target, L.T("시스템 사용량 막대"), "Bar");
+            AddChoice(target, L.T("위젯 테두리"), "Border");
+            foreach (string[] k in Settings.TextKinds) if (k[0] != "Shortcut") AddChoice(target, L.T(k[1]) + L.T(" 글자 테두리"), "테두리:" + k[0]);
+            // 고르는 대상만 바뀌고 설정은 그대로
+            target.SelectionChanged += delegate { if (!syncing) { editing = (string)((ComboBoxItem)target.SelectedItem).Tag; Sync(); } };
+            kinds.SelectionChanged += delegate { if (!syncing) { kind = (string)((ComboBoxItem)kinds.SelectedItem).Tag; Sync(); } };
+        }
+
+        void HookLayout(string name, double step, Action<double> set) { HookSlider(name, step, set, layoutChanged); }
+        void HookSlider(string name, double step, Action<double> set) { HookSlider(name, step, set, colorsChanged); }
+
+        void HookSlider(string name, double step, Action<double> set, Action changed)
+        {
+            Slider s = Find<Slider>(name);
+            s.ValueChanged += delegate { if (!syncing) { set(Math.Round(s.Value / step) * step); Apply(changed); } };
         }
 
         void SetChannel(string name, byte value)
@@ -91,24 +361,70 @@ namespace ClockWidget
         {
             if (win != null) { win.Activate(); return; }
             win = Program.LoadWindow("Style.xaml");
-            editText = false;
+            editing = "Back";
+
+            BuildToggles();
+            BuildAlign();
+            BuildFonts();
+            BuildTargets();
+            // 영어 화면에서는 영어 요일 항목이 겹치므로 뺌
+            if (L.English) for (int i = 0; i < 2; i++) Find<ComboBox>("DayFormat").Items.RemoveAt(3);
+            ComboBox language = Find<ComboBox>("Language");
+            language.SelectionChanged += delegate
+            {
+                if (syncing || language.SelectedItem == null) return;
+                string tag = (string)((ComboBoxItem)language.SelectedItem).Tag;
+                // 목록이 닫힌 뒤에 창을 다시 만듦
+                if (tag != cfg.Language) win.Dispatcher.BeginInvoke(new Action(delegate { setLanguage(tag); }));
+            };
+            foreach (Toggle t in toggles) if (t.Text == "날짜" || t.Text == "연도" || t.Text == "요일") AddCheck(Find<Panel>("DateToggles"), t);
+            HookTag("Weight", delegate(string v) { Style.Weight = v; });
+            HookTag("DateFormat", delegate(string v) { cfg.DateFormat = v; });
+            HookTag("DayFormat", delegate(string v) { cfg.DayFormat = v; });
+            HookTag("DayPlace", delegate(string v) { cfg.DayPlace = v; });
+            HookTag("DatePlace", delegate(string v) { cfg.DatePlace = v; });
+            HookTag("SystemDock", delegate(string v) { cfg.SystemDock = v; });
+            CheckBox showSystem = Find<CheckBox>("ShowSystem"), follow = Find<CheckBox>("ColorFollow"), barFollow = Find<CheckBox>("BarFollow");
+            follow.Click += delegate { Style.Color = follow.IsChecked == true ? "" : cfg.TextColor; Apply(layoutChanged); };
+            barFollow.Click += delegate { cfg.BarColor = barFollow.IsChecked == true ? "" : OutlinedText.ColorOf(cfg, "System"); Apply(layoutChanged); };
+            Find<Button>("ColorPick").Click += delegate { OpenColor("글자:" + kind); };
+            Find<Button>("BarPick").Click += delegate { OpenColor("Bar"); };
+            Find<Button>("EditDate").Click += delegate { OpenText("Date"); };
+            Find<Button>("EditDay").Click += delegate { OpenText("Day"); };
+            Find<Button>("EditSystem").Click += delegate { OpenText("System"); };
+            Find<Button>("ApplyAll").Click += delegate
+            {
+                TextStyle from = Style;
+                foreach (TextStyle to in cfg.Styles.Values) { to.Font = from.Font; to.Weight = from.Weight; to.Color = from.Color; }
+                Apply(layoutChanged);
+            };
+            showSystem.Click += delegate { cfg.ShowSystem = showSystem.IsChecked == true; Apply(layoutChanged); };
+            HookLayout("ClockSize", 1, delegate(double v) { Style.Size = v; });
+            HookLayout("Outline", 0.5, delegate(double v) { Style.OutlineWidth = v; cfg.ShowOutline = true; });
+            HookLayout("ShiftX", 1, delegate(double v) { Style.OffsetX = v; });
+            HookLayout("ShiftY", 1, delegate(double v) { Style.OffsetY = v; });
+            HookLayout("MinWidth", 5, delegate(double v) { cfg.MinWidth = v; });
+            HookLayout("MinHeight", 5, delegate(double v) { cfg.MinHeight = v; });
+            HookLayout("Scale", 5, delegate(double v) { cfg.Scale = v / 100; });
+            HookLayout("OffsetX", 1, delegate(double v) { cfg.OffsetX = v; });
+            HookLayout("OffsetY", 1, delegate(double v) { cfg.OffsetY = v; });
+            HookLayout("SystemColumns", 1, delegate(double v) { cfg.SystemColumns = (int)v; });
+            Find<Button>("OutlinePick").Click += delegate { OpenColor("테두리:" + kind); };
 
             ControlTemplate flat = (ControlTemplate)XamlReader.Parse(FlatButton);
             foreach (string[] item in Pastels)
             {
                 string[] p = item;
                 Button b = new Button();
-                b.Template = flat; b.Content = p[0]; b.Height = 36; b.Margin = new Thickness(3); b.Cursor = Cursors.Hand;
+                b.Template = flat; b.Content = L.T(p[0]); b.Height = 36; b.Margin = new Thickness(3); b.Cursor = Cursors.Hand;
                 b.Background = Program.MakeBrush(p[1]);
                 b.Foreground = Program.MakeBrush(p[2]);
-                b.Click += delegate { cfg.BackColor = p[1]; cfg.TextColor = p[2]; Apply(colorsChanged); };
+                b.Click += delegate { SetAll(p[1], p[2]); };
                 Find<Panel>("Combos").Children.Add(b);
                 AddSwatch(flat, p[1]);
             }
             foreach (string hex in new string[] { "#FFFFFF", "#3A3F4B", "#000000" }) AddSwatch(flat, hex);
 
-            Find<RadioButton>("PickBack").Checked += delegate { editText = false; Sync(); };
-            Find<RadioButton>("PickText").Checked += delegate { editText = true; Sync(); };
             foreach (string item in new string[] { "R", "G", "B" })
             {
                 string name = item;
@@ -135,16 +451,52 @@ namespace ClockWidget
             // Enter 키로 숫자와 색상 코드 적용
             win.PreviewKeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Return && e.OriginalSource is TextBox) Keyboard.ClearFocus(); };
 
-            Slider trans = Find<Slider>("Trans"), tint = Find<Slider>("Tint");
-            trans.ValueChanged += delegate { if (!syncing) { cfg.Transparency = Math.Round(trans.Value); Apply(colorsChanged); } };
-            tint.ValueChanged += delegate { if (!syncing) { cfg.PhotoTint = Math.Round(tint.Value); Apply(colorsChanged); } };
+            HookSlider("Trans", 1, delegate(double v) { cfg.Transparency = v; cfg.ShowBack = true; });
+            HookSlider("Tint", 1, delegate(double v) { cfg.PhotoTint = v; });
+            HookSlider("Radius", 1, delegate(double v) { cfg.CornerRadius = v; });
+            HookSlider("Edge", 0.5, delegate(double v) { cfg.BorderWidth = v; cfg.ShowBorder = true; });
+            HookSlider("EdgeTrans", 1, delegate(double v) { cfg.BorderTransparency = v; });
+            foreach (int item in CornerBits)
+            {
+                int bit = item;
+                Find<CheckBox>("Corner" + bit).Click += delegate { cfg.Corners ^= bit; Apply(colorsChanged); };
+            }
+            Find<Button>("EdgePick").Click += delegate { OpenColor("Border"); };
             Find<Button>("PhotoPick").Click += delegate { PickPhoto(); };
-            Find<Button>("PhotoClear").Click += delegate { cfg.Photo = ""; Apply(photoChanged); };
+            Find<Button>("PhotoClear").Click += delegate
+            {
+                string old = cfg.Photo;
+                cfg.Photo = "";
+                cfg.DeleteIfUnused(old);
+                Apply(photoChanged);
+            };
 
             win.Closed += delegate { win = null; };
             Sync();
             win.Show();
             win.Activate();
+        }
+
+        // 언어를 바꿨을 때 같은 자리, 같은 탭으로 창을 다시 만듦
+        public void Reload()
+        {
+            if (win == null) return;
+            double x = win.Left, y = win.Top;
+            int tab = Find<TabControl>("Tabs").SelectedIndex;
+            win.Close();
+            Show();
+            win.Left = x;
+            win.Top = y;
+            Find<TabControl>("Tabs").SelectedIndex = tab;
+        }
+
+        void SetAll(string back, string text)
+        {
+            cfg.BackColor = back;
+            cfg.TextColor = text;
+            cfg.BarColor = "";
+            foreach (TextStyle s in cfg.Styles.Values) s.Color = "";
+            Apply(colorsChanged);
         }
 
         void AddSwatch(ControlTemplate flat, string hex)
@@ -159,20 +511,23 @@ namespace ClockWidget
         void PickPhoto()
         {
             Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
-            dlg.Title = "바탕에 넣을 사진 선택";
-            dlg.Filter = "사진|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic|모든 파일|*.*";
+            dlg.Title = L.T("바탕에 넣을 사진 선택");
+            dlg.Filter = L.T("사진|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic|모든 파일|*.*");
             if (dlg.ShowDialog(win) != true) return;
             try { ReadPhoto(dlg.FileName); }
             catch (Exception)
             {
-                Program.ShowMessage("이 파일은 사진으로 열 수 없습니다. JPG, PNG, BMP 사진을 선택해 주세요.");
+                Program.ShowMessage(L.T("이 파일은 사진으로 열 수 없습니다. JPG, PNG, BMP 사진을 선택해 주세요."));
                 return;
             }
-            // 원본을 옮기거나 지워도 유지되도록 복사해 둠
+            // 원본을 옮기거나 지워도 유지되도록 복사해 둠. 프리셋이 예전 사진을 쓸 수 있으므로 사진마다 이름을 따로 둠
             Directory.CreateDirectory(Settings.Folder);
-            string name = "background" + Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            string name = "background-" + Guid.NewGuid().ToString("N").Substring(0, 8) + Path.GetExtension(dlg.FileName).ToLowerInvariant();
             File.WriteAllBytes(Path.Combine(Settings.Folder, name), File.ReadAllBytes(dlg.FileName));
+            string old = cfg.Photo;
             cfg.Photo = name;
+            cfg.DeleteIfUnused(old);
+            cfg.ShowPhoto = cfg.ShowBack = true;
             Apply(photoChanged);
         }
 

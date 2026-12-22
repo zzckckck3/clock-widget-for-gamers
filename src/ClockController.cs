@@ -27,8 +27,16 @@ namespace ClockWidget
         readonly ScaleTransform scale;
         readonly FrameworkElement root;
         readonly Grid backLayer;
-        readonly Border photoLayer, tintLayer;
-        readonly TextBlock timeText, dateText, alarmText, watchText, lapText;
+        readonly Border hitLayer, photoLayer, tintLayer, edgeLayer;
+        readonly DockPanel body;
+        readonly StackPanel watchButtons;
+        readonly OutlinedText ampmText = new OutlinedText(), timeText = new OutlinedText(), dateText = new OutlinedText(),
+            dayText = new OutlinedText(), alarmText = new OutlinedText(), watchText = new OutlinedText(), lapText = new OutlinedText();
+        readonly StackPanel datePanel;
+        readonly StackPanel clockPanel;
+        readonly TranslateTransform clockOffset = new TranslateTransform();
+        readonly Thumb edgeRight, edgeBottom;
+        readonly SystemView system;
         readonly FrameworkElement watchPanel;
         readonly Button watchStart, watchLap, watchReset;
         readonly Thumb grip;
@@ -36,11 +44,12 @@ namespace ClockWidget
         readonly Forms.NotifyIcon tray;
         readonly AlarmManager alarms;
         readonly StyleEditor style;
+        readonly ShortcutManager shortcuts;
+        readonly PresetManager presets;
         readonly Stopwatch watch = new Stopwatch();
         readonly List<TimeSpan> laps = new List<TimeSpan>();
-        readonly CultureInfo korean = CultureInfo.GetCultureInfo("ko-KR");
 
-        bool dragging, resizing, exiting;
+        bool dragging, movingClock, resizing, exiting;
         double offX, offY;
         int lastMinute = -1;
 
@@ -48,6 +57,7 @@ namespace ClockWidget
         {
             this.app = app;
             cfg = Settings.Load();
+            L.English = cfg.Language == "en";
             AutoStart.Refresh();
 
             window = Program.LoadWindow("Clock.xaml");
@@ -55,15 +65,24 @@ namespace ClockWidget
             backLayer = Find<Grid>("BackLayer");
             photoLayer = Find<Border>("PhotoLayer");
             tintLayer = Find<Border>("TintLayer");
-            timeText = Find<TextBlock>("TimeText");
-            dateText = Find<TextBlock>("DateText");
-            alarmText = Find<TextBlock>("AlarmText");
+            hitLayer = Find<Border>("HitLayer");
+            edgeLayer = Find<Border>("EdgeLayer");
+            body = Find<DockPanel>("Body");
+            watchButtons = Find<StackPanel>("WatchButtons");
+            Find<Grid>("AmPmHost").Children.Add(ampmText);
+            Find<Grid>("TimeHost").Children.Add(timeText);
+            clockPanel = Find<StackPanel>("ClockPanel");
+            clockPanel.RenderTransform = clockOffset;
+            edgeRight = Find<Thumb>("EdgeRight");
+            edgeBottom = Find<Thumb>("EdgeBottom");
+            datePanel = Find<StackPanel>("DatePanel");
+            Find<Grid>("AlarmHost").Children.Add(alarmText);
+            Find<Grid>("WatchHost").Children.Add(watchText);
+            Find<Grid>("LapHost").Children.Add(lapText);
             watchPanel = Find<FrameworkElement>("WatchPanel");
-            watchText = Find<TextBlock>("WatchText");
             watchStart = Find<Button>("WatchStart");
             watchLap = Find<Button>("WatchLap");
             watchReset = Find<Button>("WatchReset");
-            lapText = Find<TextBlock>("LapText");
             grip = Find<Thumb>("Grip");
 
             scale = new ScaleTransform(cfg.Scale, cfg.Scale);
@@ -74,12 +93,15 @@ namespace ClockWidget
 
             alarms = new AlarmManager(cfg);
             alarms.Changed += UpdateAlarmText;
-            style = new StyleEditor(cfg, UpdateColors, UpdatePhoto);
+            shortcuts = new ShortcutManager(cfg, window);
+            system = new SystemView(cfg, window);
+            style = new StyleEditor(cfg, UpdateColors, UpdatePhoto, UpdateMode, BuildToggles(), system, SetLanguage);
+            presets = new PresetManager(cfg, CaptureState, ApplyPreset);
 
             tray = new Forms.NotifyIcon();
             using (Stream s = Program.Resource("app.ico"))
                 tray.Icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
-            tray.Text = "시계 위젯";
+            tray.Text = L.T("시계 위젯");
             DateTime lastClick = DateTime.MinValue;
             tray.MouseUp += delegate(object s, Forms.MouseEventArgs e)
             {
@@ -98,10 +120,8 @@ namespace ClockWidget
             HookStopwatch();
 
             UpdatePhoto();
-            UpdateClock();
             UpdateWatch();
-            UpdateWatchVisible();
-            UpdateAlarmText();
+            UpdateMode();
 
             timer.Tick += delegate { OnTick(); };
             timer.Start();
@@ -133,34 +153,129 @@ namespace ClockWidget
         // null은 구분선. 시계 우클릭과 트레이 우클릭이 같은 메뉴를 씀
         List<MenuEntry> BuildMenu()
         {
-            MenuEntry size = Item("크기", null);
+            MenuEntry size = Item(L.T("크기"), null);
             size.Children = new List<MenuEntry>();
             foreach (int p in new int[] { 50, 75, 100, 125, 150, 200, 300 })
             {
                 double value = p / 100.0;
                 size.Children.Add(Item(p + "%", delegate { SetScale(value); }));
             }
+            MenuEntry preset = Item(L.T("프리셋"), null);
+            preset.Children = new List<MenuEntry>();
+            foreach (Preset p in cfg.Presets)
+            {
+                Preset item = p;
+                preset.Children.Add(Item(p.Name.Trim() != "" ? p.Name : "-", delegate { presets.Apply(item); }));
+            }
+            if (cfg.Presets.Count > 0) preset.Children.Add(null);
+            preset.Children.Add(Item(L.T("현재 상태를 새 프리셋으로 저장"), presets.SaveNew));
+            preset.Children.Add(Item(L.T("프리셋 관리..."), presets.ShowEditor));
+
             List<MenuEntry> list = new List<MenuEntry>();
-            list.Add(Item(window.IsVisible ? "시계 숨기기" : "시계 보이기", ToggleClock));
+            list.Add(Item(window.IsVisible ? L.T("시계 숨기기") : L.T("시계 보이기"), ToggleClock));
             list.Add(null);
-            list.Add(Item("색상·배경 설정...", style.Show));
-            list.Add(Item("알람...", alarms.ShowEditor));
-            list.Add(Check("스톱워치", cfg.ShowStopwatch, delegate { cfg.ShowStopwatch = !cfg.ShowStopwatch; UpdateWatchVisible(); }));
+            list.Add(Item(L.T("설정..."), style.Show));
+            list.Add(Item(L.English ? "한국어로 전환" : "Switch to English", delegate { SetLanguage(L.English ? "ko" : "en"); }));
+            list.Add(Item(L.T("바로가기 편집..."), shortcuts.ShowEditor));
+            list.Add(Item(L.T("알람..."), alarms.ShowEditor));
+            list.Add(preset);
+            list.Add(null);
+            list.Add(Check(L.T("스톱워치"), cfg.ShowStopwatch, delegate { cfg.ShowStopwatch = !cfg.ShowStopwatch; }));
+            list.Add(Check(L.T("바로가기 칸"), cfg.ShowShortcuts, delegate { cfg.ShowShortcuts = !cfg.ShowShortcuts; }));
+            list.Add(Check(L.T("시스템 사용량"), cfg.ShowSystem, delegate { cfg.ShowSystem = !cfg.ShowSystem; }));
+            list.Add(Check(L.T("세로 모드"), cfg.Vertical, delegate { cfg.Vertical = !cfg.Vertical; }));
             list.Add(size);
             list.Add(null);
-            list.Add(Check("항상 위에 표시", cfg.Topmost, delegate { cfg.Topmost = !cfg.Topmost; window.Topmost = cfg.Topmost; }));
-            list.Add(Check("24시간제", cfg.Use24, delegate { cfg.Use24 = !cfg.Use24; UpdateClock(); UpdateAlarmText(); alarms.RefreshEditor(); }));
-            list.Add(Check("초 표시", cfg.Seconds, delegate { cfg.Seconds = !cfg.Seconds; UpdateClock(); }));
-            list.Add(Check("윈도우 시작 시 자동 실행", AutoStart.Enabled, delegate { AutoStart.Enabled = !AutoStart.Enabled; }));
+            list.Add(Check(L.T("가장자리에 붙기"), cfg.Snap, delegate { SetSnap(!cfg.Snap); }));
+            list.Add(Check(L.T("위치 잠금"), cfg.Locked, delegate { cfg.Locked = !cfg.Locked; }));
+            list.Add(Check(L.T("항상 위에 표시"), cfg.Topmost, delegate { cfg.Topmost = !cfg.Topmost; }));
+            list.Add(Check(L.T("윈도우 시작 시 자동 실행"), AutoStart.Enabled, delegate { AutoStart.Enabled = !AutoStart.Enabled; }));
             list.Add(null);
-            list.Add(Item("종료", Exit));
+            list.Add(Item(L.T("종료"), Exit));
             return list;
+        }
+
+        List<Toggle> BuildToggles()
+        {
+            List<Toggle> t = new List<Toggle>();
+            t.Add(new Toggle("시계", "시간", delegate { return cfg.ShowTime; }, delegate(bool v) { cfg.ShowTime = v; }));
+            t.Add(new Toggle("시계", "초", delegate { return cfg.Seconds; }, delegate(bool v) { cfg.Seconds = v; }));
+            t.Add(new Toggle("시계", "오전/오후 (12시간제)", delegate { return cfg.ShowAmPm; }, delegate(bool v) { cfg.ShowAmPm = v; }));
+            t.Add(new Toggle("시계", "날짜", delegate { return cfg.ShowDate; }, delegate(bool v) { cfg.ShowDate = v; }));
+            t.Add(new Toggle("시계", "연도", delegate { return cfg.ShowYear; }, delegate(bool v) { cfg.ShowYear = v; }));
+            t.Add(new Toggle("시계", "요일", delegate { return cfg.ShowWeekday; }, delegate(bool v) { cfg.ShowWeekday = v; }));
+            t.Add(new Toggle("시계", "다음 알람", delegate { return cfg.ShowAlarm; }, delegate(bool v) { cfg.ShowAlarm = v; }));
+            t.Add(new Toggle("기능 칸", "스톱워치", delegate { return cfg.ShowStopwatch; }, delegate(bool v) { cfg.ShowStopwatch = v; }));
+            t.Add(new Toggle("기능 칸", "시스템 사용량", delegate { return cfg.ShowSystem; }, delegate(bool v) { cfg.ShowSystem = v; }));
+            t.Add(new Toggle("기능 칸", "바로가기 칸", delegate { return cfg.ShowShortcuts; }, delegate(bool v) { cfg.ShowShortcuts = v; }));
+            t.Add(new Toggle("기능 칸", "바로가기 이름", delegate { return cfg.ShortcutNames; }, delegate(bool v) { cfg.ShortcutNames = v; }));
+            t.Add(new Toggle("기능 칸", "바로가기 + 칸", delegate { return cfg.ShortcutAdd; }, delegate(bool v) { cfg.ShortcutAdd = v; }));
+            t.Add(new Toggle("모양", "바탕", delegate { return cfg.ShowBack; }, delegate(bool v) { cfg.ShowBack = v; }));
+            t.Add(new Toggle("모양", "바탕 사진", delegate { return cfg.ShowPhoto; }, delegate(bool v) { cfg.ShowPhoto = v; }));
+            t.Add(new Toggle("모양", "위젯 테두리", delegate { return cfg.ShowBorder; }, delegate(bool v) { cfg.ShowBorder = v; }));
+            t.Add(new Toggle("모양", "글자 테두리", delegate { return cfg.ShowOutline; }, delegate(bool v) { cfg.ShowOutline = v; }));
+            t.Add(new Toggle("동작", "가장자리에 붙기", delegate { return cfg.Snap; }, SetSnap));
+            t.Add(new Toggle("동작", "위치 잠금", delegate { return cfg.Locked; }, delegate(bool v) { cfg.Locked = v; }));
+            t.Add(new Toggle("동작", "항상 위에 표시", delegate { return cfg.Topmost; }, delegate(bool v) { cfg.Topmost = v; }));
+            t.Add(new Toggle("동작", "휠로 크기 조절", delegate { return cfg.WheelZoom; }, delegate(bool v) { cfg.WheelZoom = v; }));
+            t.Add(new Toggle("동작", "끌어서 크기 조절", delegate { return cfg.ResizeHandle; }, delegate(bool v) { cfg.ResizeHandle = v; }));
+            t.Add(new Toggle("동작", "세로 모드", delegate { return cfg.Vertical; }, delegate(bool v) { cfg.Vertical = v; }));
+            t.Add(new Toggle("동작", "24시간제", delegate { return cfg.Use24; }, delegate(bool v) { cfg.Use24 = v; }));
+            t.Add(new Toggle("동작", "시작 시 자동 실행", delegate { return AutoStart.Enabled; }, delegate(bool v) { AutoStart.Enabled = v; }));
+            t.Add(new Toggle("시스템", "CPU 사용량", delegate { return cfg.SysCpu; }, delegate(bool v) { cfg.SysCpu = v; }));
+            t.Add(new Toggle("시스템", "RAM 사용량", delegate { return cfg.SysRam; }, delegate(bool v) { cfg.SysRam = v; }));
+            t.Add(new Toggle("시스템", "GPU 사용량", delegate { return cfg.SysGpu; }, delegate(bool v) { cfg.SysGpu = v; }));
+            t.Add(new Toggle("시스템", "GPU 온도", delegate { return cfg.SysGpuTemp; }, delegate(bool v) { cfg.SysGpuTemp = v; }));
+            t.Add(new Toggle("시스템", "PC 온도", delegate { return cfg.SysPcTemp; }, delegate(bool v) { cfg.SysPcTemp = v; }));
+            t.Add(new Toggle("시스템", "막대 표시", delegate { return cfg.SysBars; }, delegate(bool v) { cfg.SysBars = v; }));
+            return t;
+        }
+
+        void SetLanguage(string language)
+        {
+            cfg.Language = language;
+            L.English = language == "en";
+            window.Title = L.T("시계 위젯");
+            UpdateMode();
+            UpdateWatch();
+            style.Reload();
+            shortcuts.ReloadEditor();
+            alarms.ReloadEditor();
+            presets.ReloadEditor();
+            cfg.Dirty = true;
+        }
+
+        // ---------- 프리셋 ----------
+        Dictionary<string, object> CaptureState()
+        {
+            cfg.Left = window.Left;
+            cfg.Top = window.Top;
+            return cfg.Snapshot();
+        }
+
+        void ApplyPreset(Preset p)
+        {
+            Dictionary<string, object> before = CaptureState();
+            cfg.ApplySnapshot(p.Data);
+            window.Left = cfg.Left;
+            window.Top = cfg.Top;
+            UpdatePhoto();
+            UpdateMode();
+            style.Sync();
+            cfg.DeleteUnusedFiles(before);     // 어느 프리셋에도 저장하지 않은 사진 등은 정리
+            cfg.Dirty = true;
+        }
+
+        void SetSnap(bool value)
+        {
+            cfg.Snap = value;
+            if (!value) { cfg.AnchorX = ""; cfg.AnchorY = ""; }
         }
 
         void Execute(MenuEntry m)
         {
             // 메뉴가 닫힌 뒤에 실행
-            window.Dispatcher.BeginInvoke(new Action(delegate { m.Run(); cfg.Dirty = true; }));
+            window.Dispatcher.BeginInvoke(new Action(delegate { m.Run(); if (m.Checkable) { UpdateMode(); style.Sync(); } cfg.Dirty = true; }));
         }
 
         void FillTrayMenu()
@@ -176,7 +291,8 @@ namespace ClockWidget
             {
                 if (e == null) { target.Add(new Forms.ToolStripSeparator()); continue; }
                 MenuEntry entry = e;
-                Forms.ToolStripMenuItem t = new Forms.ToolStripMenuItem(entry.Text);
+                // &는 단축키 표시로 쓰이므로 그대로 보이게 바꿈
+                Forms.ToolStripMenuItem t = new Forms.ToolStripMenuItem(entry.Text.Replace("&", "&&"));
                 t.Checked = entry.Checked;
                 if (entry.Children != null) AddTrayItems(t.DropDownItems, entry.Children);
                 else t.Click += delegate { Execute(entry); };
@@ -191,7 +307,7 @@ namespace ClockWidget
                 if (e == null) { target.Items.Add(new Separator()); continue; }
                 MenuEntry entry = e;
                 MenuItem t = new MenuItem();
-                t.Header = entry.Text;
+                t.Header = entry.Text.Replace("_", "__");   // _는 단축키 표시로 쓰임
                 t.IsChecked = entry.Checked;
                 if (entry.Children != null) AddWindowItems(t, entry.Children);
                 else t.Click += delegate { Execute(entry); };
@@ -240,11 +356,117 @@ namespace ClockWidget
         void UpdateColors()
         {
             Brush fg = Program.MakeBrush(cfg.TextColor);
-            foreach (TextBlock t in new TextBlock[] { timeText, dateText, alarmText, watchText, lapText }) t.Foreground = fg;
-            foreach (Control c in new Control[] { watchStart, watchLap, watchReset, grip }) c.Foreground = fg;
+            grip.Foreground = fg;
+            UpdateTexts();
+            bool photo = cfg.Photo != "" && cfg.ShowPhoto;
+            photoLayer.Visibility = photo ? Visibility.Visible : Visibility.Hidden;
             tintLayer.Background = Program.MakeBrush(cfg.BackColor);
-            tintLayer.Opacity = cfg.Photo != "" ? cfg.PhotoTint / 100 : 1;
-            backLayer.Opacity = 1 - cfg.Transparency / 100;
+            tintLayer.Opacity = photo ? cfg.PhotoTint / 100 : 1;
+            backLayer.Opacity = cfg.ShowBack ? 1 - cfg.Transparency / 100 : 0;
+            system.Render(window.IsVisible);
+            shortcuts.UpdateColor();
+            UpdateBorder();
+        }
+
+        // 글자 종류별 글꼴, 크기, 색, 테두리, 위치
+        void UpdateTexts()
+        {
+            bool v = cfg.Vertical;
+            timeText.Apply(cfg, "Time", 1, v);
+            ampmText.Apply(cfg, "Time", 0.32, false);
+            dateText.Apply(cfg, "Date", 1, false);
+            dayText.Apply(cfg, "Day", 1, false);
+            alarmText.Apply(cfg, "Alarm", 1, false);
+            watchText.Apply(cfg, "Watch", v ? 0.7 : 1, false);
+            lapText.Apply(cfg, "Watch", 0.38, false);
+            alarmText.Opacity = cfg.Styles["Alarm"].Color == "" ? 0.85 : 1;
+            Brush watchBrush = Program.MakeBrush(OutlinedText.ColorOf(cfg, "Watch"));
+            foreach (Button b in watchButtons.Children)
+            {
+                b.Foreground = watchBrush;
+                b.FontSize = Math.Max(9, cfg.Styles["Watch"].Size * 0.38);
+            }
+            Shift(timeText, "Time"); Shift(ampmText, "Time"); Shift(dateText, "Date"); Shift(dayText, "Day");
+            Shift(alarmText, "Alarm"); Shift(watchPanel, "Watch");
+        }
+
+        void Shift(FrameworkElement e, string kind)
+        {
+            TextStyle s = cfg.Styles[kind];
+            e.RenderTransform = new TranslateTransform(s.OffsetX, s.OffsetY);
+        }
+
+        // 날짜와 요일을 놓는 순서와 방향
+        void ArrangeDate()
+        {
+            string place = cfg.DayPlace;
+            bool before = place == "Left" || place == "Above";
+            bool stacked = cfg.Vertical || place == "Above" || place == "Below";
+            datePanel.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
+            datePanel.Children.Clear();
+            datePanel.Children.Add(before ? dayText : dateText);
+            datePanel.Children.Add(before ? dateText : dayText);
+            foreach (OutlinedText t in datePanel.Children)
+            {
+                t.HorizontalAlignment = HorizontalAlignment.Center;
+                t.VerticalAlignment = VerticalAlignment.Center;
+                t.Margin = new Thickness(0);
+            }
+            if (!stacked)
+            {
+                double gap = Math.Max(3, Math.Min(cfg.Styles["Date"].Size, cfg.Styles["Day"].Size) * 0.35);
+                (before ? dayText : dateText).Margin = new Thickness(0, 0, cfg.ShowDate && cfg.ShowWeekday ? gap : 0, 0);
+            }
+            clockPanel.Children.Remove(datePanel);
+            clockPanel.Children.Insert(cfg.DatePlace == "Above" ? 0 : 2, datePanel);
+        }
+
+        void UpdateBorder()
+        {
+            double r = cfg.CornerRadius, t = cfg.ShowBorder ? cfg.BorderWidth : 0;
+            hitLayer.CornerRadius = photoLayer.CornerRadius = tintLayer.CornerRadius = Corners(r);
+            // WPF는 테두리 두께의 절반만큼 바깥쪽을 더 둥글게 그리므로 바탕과 맞춤
+            edgeLayer.CornerRadius = Corners(Math.Max(0, r - t / 2));
+            edgeLayer.BorderThickness = new Thickness(t);
+            edgeLayer.BorderBrush = Program.MakeBrush(cfg.BorderColor);
+            edgeLayer.Opacity = 1 - cfg.BorderTransparency / 100;
+            body.Margin = cfg.Vertical ? new Thickness(18 + t, 12 + t, 18 + t, 16 + t) : new Thickness(28 + t, 14 + t, 28 + t, 18 + t);
+        }
+
+        CornerRadius Corners(double r)
+        {
+            return new CornerRadius((cfg.Corners & 1) != 0 ? r : 0, (cfg.Corners & 2) != 0 ? r : 0,
+                                    (cfg.Corners & 4) != 0 ? r : 0, (cfg.Corners & 8) != 0 ? r : 0);
+        }
+
+        // 가로 / 세로 모드 전환
+        void UpdateMode()
+        {
+            bool v = cfg.Vertical;
+            ArrangeDate();
+            watchLap.Content = L.T("구간");
+            watchReset.Content = L.T("초기화");
+            clockPanel.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), cfg.AlignX);
+            clockPanel.VerticalAlignment = (VerticalAlignment)Enum.Parse(typeof(VerticalAlignment), cfg.AlignY);
+            clockOffset.X = cfg.OffsetX;
+            clockOffset.Y = cfg.OffsetY;
+            root.MinWidth = cfg.MinWidth;
+            root.MinHeight = cfg.MinHeight;
+            scale.ScaleX = scale.ScaleY = cfg.Scale;
+            window.Topmost = cfg.Topmost;
+            grip.Visibility = edgeRight.Visibility = edgeBottom.Visibility =
+                cfg.ResizeHandle && !cfg.Locked ? Visibility.Visible : Visibility.Collapsed;
+            UpdateWatchVisible();
+            watchButtons.Orientation = v ? Orientation.Vertical : Orientation.Horizontal;
+            foreach (Button b in watchButtons.Children) b.Margin = v ? new Thickness(0, 3, 0, 3) : new Thickness(4, 0, 4, 0);
+            UpdateColors();
+            UpdateClock();
+            UpdateAlarmText();
+            UpdateLaps();
+            shortcuts.Render();
+            shortcuts.RefreshEditor();
+            alarms.RefreshEditor();
+            RestoreAnchor();
         }
 
         void UpdatePhoto()
@@ -295,6 +517,7 @@ namespace ClockWidget
         {
             double w = window.ActualWidth, h = window.ActualHeight;
             cfg.AnchorX = ""; cfg.AnchorY = "";
+            if (!cfg.Snap) { window.Left = x; window.Top = y; return; }
             if (x <= area.Left + SnapDistance) { x = area.Left; cfg.AnchorX = "L"; }
             else if (x + w >= area.Right - SnapDistance) { x = area.Right - w; cfg.AnchorX = "R"; }
             if (y <= area.Top + SnapDistance) { y = area.Top; cfg.AnchorY = "T"; }
@@ -311,8 +534,10 @@ namespace ClockWidget
             Rect a = WorkArea(new Point(x + w / 2, y + h / 2));
             if (cfg.AnchorX == "L") x = a.Left; else if (cfg.AnchorX == "R") x = a.Right - w;
             if (cfg.AnchorY == "T") y = a.Top; else if (cfg.AnchorY == "B") y = a.Bottom - h;
-            x = Math.Max(a.Left, Math.Min(x, a.Right - w));
-            y = Math.Max(a.Top, Math.Min(y, a.Bottom - h));
+            // 붙기를 끄면 화면 밖으로 일부 내보낼 수 있되, 다시 잡을 수 있게 조금은 남김
+            double outX = cfg.Snap ? 0 : Math.Max(0, w - 40), outY = cfg.Snap ? 0 : Math.Max(0, h - 40);
+            x = Math.Max(a.Left - outX, Math.Min(x, a.Right - w + outX));
+            y = Math.Max(a.Top - outY, Math.Min(y, a.Bottom - h + outY));
             if (x != window.Left) window.Left = x;
             if (y != window.Top) window.Top = y;
         }
@@ -324,6 +549,7 @@ namespace ClockWidget
             scale.ScaleY = value;
             cfg.Scale = value;
             cfg.Dirty = true;
+            if (!resizing) style.Sync();
         }
 
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hWnd, int index);
@@ -348,6 +574,15 @@ namespace ClockWidget
             window.MouseLeftButtonDown += delegate
             {
                 Point c = CursorPoint;
+                movingClock = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+                if (movingClock)
+                {
+                    offX = c.X - cfg.OffsetX * cfg.Scale;
+                    offY = c.Y - cfg.OffsetY * cfg.Scale;
+                    dragging = window.CaptureMouse();
+                    return;
+                }
+                if (cfg.Locked) return;
                 offX = c.X - window.Left;
                 offY = c.Y - window.Top;
                 dragging = window.CaptureMouse();
@@ -356,11 +591,17 @@ namespace ClockWidget
             {
                 if (!dragging) return;
                 Point c = CursorPoint;
+                if (movingClock)
+                {
+                    clockOffset.X = cfg.OffsetX = Math.Round(Math.Max(-300, Math.Min(300, (c.X - offX) / cfg.Scale)));
+                    clockOffset.Y = cfg.OffsetY = Math.Round(Math.Max(-300, Math.Min(300, (c.Y - offY) / cfg.Scale)));
+                    return;
+                }
                 MoveWithSnap(c.X - offX, c.Y - offY, WorkArea(c));
             };
             window.MouseLeftButtonUp += delegate { if (dragging) window.ReleaseMouseCapture(); };
-            window.LostMouseCapture += delegate { if (dragging) { dragging = false; cfg.Dirty = true; } };
-            window.MouseWheel += delegate(object s, MouseWheelEventArgs e) { SetScale(cfg.Scale + (e.Delta > 0 ? 0.05 : -0.05)); };
+            window.LostMouseCapture += delegate { if (dragging) { dragging = false; cfg.Dirty = true; style.Sync(); } };
+            window.MouseWheel += delegate(object s, MouseWheelEventArgs e) { if (cfg.WheelZoom && !cfg.Locked) SetScale(cfg.Scale + (e.Delta > 0 ? 0.05 : -0.05)); };
             window.MouseEnter += delegate { grip.Opacity = 0.8; };
             window.MouseLeave += delegate { if (!resizing) grip.Opacity = 0; };
 
@@ -377,12 +618,35 @@ namespace ClockWidget
                 double w = window.ActualWidth / scale.ScaleX, h = window.ActualHeight / scale.ScaleY;
                 SetScale(Math.Max((c.X + offX - window.Left) / w, (c.Y + offY - window.Top) / h));
             };
-            grip.DragCompleted += delegate { resizing = false; grip.Opacity = 0; RestoreAnchor(); cfg.Dirty = true; };
+            grip.DragCompleted += delegate { EndResize(); };
+
+            // 오른쪽, 아래쪽 가장자리를 끌어 좌우, 상하 크기만 조절
+            edgeRight.DragStarted += delegate { offX = window.Left + window.ActualWidth - CursorPoint.X; resizing = true; };
+            edgeRight.DragDelta += delegate
+            {
+                root.MinWidth = cfg.MinWidth = Math.Round(Math.Max(0, Math.Min(1200, (CursorPoint.X + offX - window.Left) / cfg.Scale)));
+            };
+            edgeRight.DragCompleted += delegate { EndResize(); };
+            edgeBottom.DragStarted += delegate { offY = window.Top + window.ActualHeight - CursorPoint.Y; resizing = true; };
+            edgeBottom.DragDelta += delegate
+            {
+                root.MinHeight = cfg.MinHeight = Math.Round(Math.Max(0, Math.Min(900, (CursorPoint.Y + offY - window.Top) / cfg.Scale)));
+            };
+            edgeBottom.DragCompleted += delegate { EndResize(); };
 
             ContextMenu menu = new ContextMenu();
             menu.Items.Add(new Separator());
             root.ContextMenu = menu;
             root.ContextMenuOpening += delegate { menu.Items.Clear(); AddWindowItems(menu, BuildMenu()); };
+        }
+
+        void EndResize()
+        {
+            resizing = false;
+            grip.Opacity = 0;
+            RestoreAnchor();
+            cfg.Dirty = true;
+            style.Sync();
         }
 
         // ---------- 스톱워치 ----------
@@ -406,7 +670,7 @@ namespace ClockWidget
         void UpdateWatch()
         {
             watchText.Text = FormatSpan(watch.Elapsed);
-            watchStart.Content = watch.IsRunning ? "정지" : watch.ElapsedTicks > 0 ? "계속" : "시작";
+            watchStart.Content = watch.IsRunning ? L.T("정지") : watch.ElapsedTicks > 0 ? L.T("계속") : L.T("시작");
         }
 
         void UpdateLaps()
@@ -415,7 +679,7 @@ namespace ClockWidget
             for (int i = laps.Count - 1; i >= 0 && lines.Count < 5; i--)
             {
                 TimeSpan prev = i > 0 ? laps[i - 1] : TimeSpan.Zero;
-                lines.Add((i + 1) + ".  +" + FormatSpan(laps[i] - prev) + "   " + FormatSpan(laps[i]));
+                lines.Add((i + 1) + ".  +" + FormatSpan(laps[i] - prev) + (cfg.Vertical ? "" : "   " + FormatSpan(laps[i])));
             }
             lapText.Text = string.Join("\n", lines.ToArray());
             lapText.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -436,16 +700,59 @@ namespace ClockWidget
         void UpdateClock()
         {
             DateTime now = DateTime.Now;
-            timeText.Text = cfg.FormatTime(now, cfg.Seconds);
-            dateText.Text = now.ToString("yyyy년 M월 d일 ", korean) + Settings.DayNames[(int)now.DayOfWeek] + "요일";
+            bool v = cfg.Vertical, ampm = cfg.ShowAmPm && !cfg.Use24;
+            string gap = v ? "\n" : ":";
+            string time = now.ToString(cfg.Use24 ? "HH" : "%h", CultureInfo.InvariantCulture)
+                + gap + now.ToString("mm", CultureInfo.InvariantCulture)
+                + (cfg.Seconds ? gap + now.ToString("ss", CultureInfo.InvariantCulture) : "");
+            timeText.Text = ampm && !v ? Settings.WithAmPm(now, time) : time;
+            timeText.Visibility = cfg.ShowTime ? Visibility.Visible : Visibility.Collapsed;
+            ampmText.Text = Settings.AmPm(now);
+            ampmText.Visibility = cfg.ShowTime && v && ampm ? Visibility.Visible : Visibility.Collapsed;
+
+            dateText.Text = DateString(now);
+            dateText.Visibility = cfg.ShowDate ? Visibility.Visible : Visibility.Collapsed;
+            dayText.Text = DayString(now);
+            dayText.Visibility = cfg.ShowWeekday ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        string DateString(DateTime t)
+        {
+            bool y = cfg.ShowYear;
+            string format;
+            switch (cfg.DateFormat)
+            {
+                case "Dot": format = y ? "yyyy'.'MM'.'dd" : "MM'.'dd"; break;
+                case "Dash": format = y ? "yyyy'-'MM'-'dd" : "MM'-'dd"; break;
+                case "Slash": format = y ? "yyyy'/'MM'/'dd" : "MM'/'dd"; break;
+                case "English": format = y ? "MMM d', 'yyyy" : "MMM d"; break;
+                default:
+                    if (L.English)
+                        return t.ToString("MMMM d", CultureInfo.InvariantCulture) + (y ? (cfg.Vertical ? "\n" : ", ") + t.Year : "");
+                    return (y ? t.Year + "년" + (cfg.Vertical ? "\n" : " ") : "") + t.Month + "월 " + t.Day + "일";
+            }
+            return t.ToString(format, CultureInfo.InvariantCulture);
+        }
+
+        string DayString(DateTime t)
+        {
+            string name = L.Day((int)t.DayOfWeek, false);
+            switch (cfg.DayFormat)
+            {
+                case "Short": return name;
+                case "Paren": return "(" + name + ")";
+                case "English": return t.ToString("ddd", CultureInfo.InvariantCulture);
+                case "EnglishFull": return t.ToString("dddd", CultureInfo.InvariantCulture);
+                default: return L.Day((int)t.DayOfWeek, true);
+            }
         }
 
         void UpdateAlarmText()
         {
             string next = alarms.NextText();
-            alarmText.Text = next;
-            alarmText.Visibility = next != "" ? Visibility.Visible : Visibility.Collapsed;
-            tray.Text = next != "" ? "시계 위젯\n" + next : "시계 위젯";
+            alarmText.Text = cfg.Vertical ? next.Replace("  ", "\n") : next;
+            alarmText.Visibility = next != "" && cfg.ShowAlarm ? Visibility.Visible : Visibility.Collapsed;
+            tray.Text = next != "" ? L.T("시계 위젯") + "\n" + next : L.T("시계 위젯");
         }
 
         void OnTick()

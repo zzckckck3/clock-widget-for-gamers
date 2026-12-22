@@ -24,32 +24,57 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- 바로가기 칸 -->
+    <Style x:Key="Tile" TargetType="Button">
+      <Setter Property="Margin" Value="2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="B" CornerRadius="8" Background="#01909090" Padding="5">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="Background" Value="#50909090"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <ControlTemplate x:Key="Empty" TargetType="Thumb"><Border Background="#01000000"/></ControlTemplate>
   </Window.Resources>
   <Grid x:Name="Root">
-    <Border CornerRadius="18" Background="#02000000"/>
+    <Border x:Name="HitLayer" Background="#02000000"/>
     <Grid x:Name="BackLayer" IsHitTestVisible="False">
-      <Border x:Name="PhotoLayer" CornerRadius="18"/>
-      <Border x:Name="TintLayer" CornerRadius="18"/>
+      <Border x:Name="PhotoLayer"/>
+      <Border x:Name="TintLayer"/>
     </Grid>
-    <StackPanel Margin="28,14,28,18">
-      <TextBlock x:Name="TimeText" FontWeight="Light" FontSize="56" HorizontalAlignment="Center"
-                 Typography.NumeralAlignment="Tabular"/>
-      <TextBlock x:Name="DateText" FontSize="16" HorizontalAlignment="Center"/>
-      <TextBlock x:Name="AlarmText" FontSize="13" Margin="0,5,0,0" Opacity="0.85"
-                 HorizontalAlignment="Center" Visibility="Collapsed"/>
+    <Border x:Name="EdgeLayer" IsHitTestVisible="False"/>
+    <DockPanel x:Name="Body">
+     <UniformGrid x:Name="ShortcutGrid" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <UniformGrid x:Name="SystemGrid" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <StackPanel x:Name="ClockPanel">
+      <Grid x:Name="AmPmHost" HorizontalAlignment="Center"/>
+      <Grid x:Name="TimeHost" HorizontalAlignment="Center"/>
+      <StackPanel x:Name="DatePanel" HorizontalAlignment="Center"/>
+      <Grid x:Name="AlarmHost" HorizontalAlignment="Center" Margin="0,5,0,0"/>
       <StackPanel x:Name="WatchPanel" Margin="0,12,0,0" Visibility="Collapsed">
         <Border Height="1" Background="#40909090" Margin="0,0,0,8"/>
-        <TextBlock x:Name="WatchText" Text="00:00.00" FontSize="34" FontWeight="Light"
-                   HorizontalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+        <Grid x:Name="WatchHost" HorizontalAlignment="Center"/>
+        <StackPanel x:Name="WatchButtons" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
           <Button x:Name="WatchStart" Content="시작"/>
           <Button x:Name="WatchLap" Content="구간"/>
           <Button x:Name="WatchReset" Content="초기화"/>
         </StackPanel>
-        <TextBlock x:Name="LapText" FontSize="13" Margin="0,8,0,0" HorizontalAlignment="Center"
-                   Typography.NumeralAlignment="Tabular" Visibility="Collapsed"/>
+        <Grid x:Name="LapHost" HorizontalAlignment="Center" Margin="0,8,0,0"/>
       </StackPanel>
-    </StackPanel>
+     </StackPanel>
+    </DockPanel>
+    <Thumb x:Name="EdgeRight" Width="9" Margin="0,24" HorizontalAlignment="Right" Cursor="SizeWE" Template="{StaticResource Empty}"/>
+    <Thumb x:Name="EdgeBottom" Height="9" Margin="24,0" VerticalAlignment="Bottom" Cursor="SizeNS" Template="{StaticResource Empty}"/>
     <Thumb x:Name="Grip" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Bottom"
            Cursor="SizeNWSE" Opacity="0">
       <Thumb.Template>

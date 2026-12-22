@@ -49,8 +49,8 @@ namespace ClockWidget
             if (next == 0) return "";
             DateTime d = new DateTime(next);
             int gap = (d.Date - DateTime.Today).Days;
-            string day = gap <= 0 ? "오늘" : gap == 1 ? "내일" : Settings.DayNames[(int)d.DayOfWeek] + "요일";
-            return "알람  " + day + " " + cfg.FormatTime(d, false);
+            string day = gap <= 0 ? L.T("오늘") : gap == 1 ? L.T("내일") : L.Day((int)d.DayOfWeek, true);
+            return L.T("알람") + "  " + day + " " + cfg.FormatTime(d, false);
         }
 
         public void Check(DateTime now)
@@ -77,7 +77,7 @@ namespace ClockWidget
 
         void Ring(DateTime due, string label)
         {
-            if (string.IsNullOrEmpty(label)) label = "알람";
+            if (string.IsNullOrEmpty(label)) label = L.T("알람");
             string line = cfg.FormatTime(due, false) + "  " + label;
             ringStart = DateTime.Now;
             if (player == null)
@@ -147,14 +147,19 @@ namespace ClockWidget
             TextBox label = (TextBox)editor.FindName("Label");
 
             for (int i = 0; i < 24; i++)
-                hour.Items.Add(i.ToString("00") + "시  (" + (i < 12 ? "오전 " : "오후 ") + (i % 12 == 0 ? 12 : i % 12) + "시)");
-            for (int i = 0; i < 60; i++) minute.Items.Add(i.ToString("00") + "분");
+                
+            {
+                int h = i % 12 == 0 ? 12 : i % 12;
+                hour.Items.Add(L.English ? i.ToString("00") + "  (" + h + (i < 12 ? " AM)" : " PM)")
+                                         : i.ToString("00") + "시  (" + (i < 12 ? "오전 " : "오후 ") + h + "시)");
+            }
+            for (int i = 0; i < 60; i++) minute.Items.Add(i.ToString("00") + (L.English ? "" : "분"));
             hour.SelectedIndex = 7;
             minute.SelectedIndex = 0;
             foreach (int d in Settings.WeekOrder)
             {
                 ToggleButton b = new ToggleButton();
-                b.Content = Settings.DayNames[d]; b.Tag = d; b.Width = 40; b.Height = 32; b.Margin = new Thickness(0, 0, 6, 0);
+                b.Content = L.Day(d, false); b.Tag = d; b.Width = 40; b.Height = 32; b.Margin = new Thickness(0, 0, 6, 0);
                 days.Children.Add(b);
             }
             ((Button)editor.FindName("Add")).Click += delegate
@@ -180,6 +185,16 @@ namespace ClockWidget
             editor.Activate();
         }
 
+        // 언어를 바꿨을 때 창을 다시 만듦
+        public void ReloadEditor()
+        {
+            if (editor == null) return;
+            double x = editor.Left, y = editor.Top;
+            editor.Close();
+            ShowEditor();
+            editor.Left = x; editor.Top = y;
+        }
+
         public void RefreshEditor()
         {
             if (editor == null) return;
@@ -193,7 +208,7 @@ namespace ClockWidget
             {
                 Alarm a = item;
                 Button del = new Button();
-                del.Content = "삭제";
+                del.Content = L.T("삭제");
                 del.Padding = new Thickness(10, 3, 10, 3);
                 DockPanel.SetDock(del, Dock.Right);
                 del.Click += delegate { cfg.Alarms.Remove(a); OnChanged(); RefreshEditor(); };

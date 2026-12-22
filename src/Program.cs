@@ -9,8 +9,8 @@ using System.Windows.Media;
 
 [assembly: AssemblyTitle("시계 위젯")]
 [assembly: AssemblyProduct("ClockWidget")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.6.2", FrameworkDisplayName = ".NET Framework 4.6.2")]
 
 namespace ClockWidget
@@ -67,17 +67,17 @@ namespace ClockWidget
                 showEvent.Dispose();
                 return;
             }
-            MessageBox.Show("이전 버전(PowerShell) 시계가 실행 중입니다.\n시계를 우클릭해 종료한 뒤 다시 실행해 주세요.", AppTitle);
+            MessageBox.Show(L.T("이전 버전(PowerShell) 시계가 실행 중입니다.\n시계를 우클릭해 종료한 뒤 다시 실행해 주세요."), L.T(AppTitle));
         }
 
         public static void ShowError(Exception ex)
         {
-            MessageBox.Show("시계 위젯에 오류가 발생했습니다.\n\n" + ex, AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(L.T("시계 위젯에 오류가 발생했습니다.\n\n") + ex, L.T(AppTitle), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         public static void ShowMessage(string text)
         {
-            MessageBox.Show(text, AppTitle);
+            MessageBox.Show(text, L.T(AppTitle));
         }
 
         public static Stream Resource(string name)
@@ -87,7 +87,12 @@ namespace ClockWidget
 
         public static Window LoadWindow(string name)
         {
-            using (Stream s = Resource(name)) return (Window)XamlReader.Load(s);
+            using (Stream s = Resource(name))
+            {
+                Window w = (Window)XamlReader.Load(s);
+                L.Localize(w);
+                return w;
+            }
         }
 
         public static Brush MakeBrush(string hex)
