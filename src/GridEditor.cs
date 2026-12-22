@@ -450,7 +450,7 @@ namespace ClockWidget
             p.Children.Add(SliderRow(L.T("박스 투명도"), 0, 100, 1, 100 - first.BoxOpacity, "%",
                 delegate(double v) { edit(delegate(GridArea a) { a.BoxOpacity = 100 - (int)Math.Round(v); }); }));
             p.Children.Add(ColorRow(L.T("테두리 색"), first.BorderColor, delegate(string hex) { edit(delegate(GridArea a) { a.BorderColor = hex; }); }));
-            p.Children.Add(SliderRow(L.T("테두리 투명도"), 0, 100, 1, 100 - first.BorderOpacity, "%",
+            p.Children.Add(SliderRow(L.T("박스 테두리 투명도"), 0, 100, 1, 100 - first.BorderOpacity, "%",
                 delegate(double v) { edit(delegate(GridArea a) { a.BorderOpacity = 100 - (int)Math.Round(v); }); }));
             p.Children.Add(SliderRow(L.T("테두리 두께"), 0, 6, 0.5, first.BorderWidth, "px",
                 delegate(double v) { edit(delegate(GridArea a) { a.BorderWidth = v; }); }));
