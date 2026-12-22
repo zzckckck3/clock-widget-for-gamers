@@ -176,6 +176,11 @@ namespace ClockWidget
             p.Children.Add(Across(
                 Check("달력에 공휴일 표시", delegate { return cfg.CalendarHolidays; }, delegate(bool v) { cfg.CalendarHolidays = v; }),
                 Check("완료한 할 일 숨기기", delegate { return cfg.ChecklistHideDone; }, delegate(bool v) { cfg.ChecklistHideDone = v; })));
+            p.Children.Add(Row("할 일 한 줄 개수", Choice(new string[][] {
+                new string[] { "1", "1개" }, new string[] { "2", "2개" }, new string[] { "3", "3개" }, new string[] { "4", "4개" }, new string[] { "5", "5개" }, new string[] { "6", "6개" } },
+                delegate { return cfg.ChecklistColumns.ToString(); }, delegate(string v) { cfg.ChecklistColumns = int.Parse(v); }, 110)));
+            p.Children.Add(Row("할 일 채우는 순서", Choice(new string[][] { new string[] { "Row", "가로로 먼저" }, new string[] { "Column", "세로로 먼저" } },
+                delegate { return cfg.ChecklistFill; }, delegate(string v) { cfg.ChecklistFill = v; }, 110)));
             p.Children.Add(Across(Btn("D-day 편집...", hooks.EditDDays), Btn("체크리스트 편집...", hooks.EditChecklist)));
             StackPanel kinds = Across();
             foreach (string[] k in new string[][] {

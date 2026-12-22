@@ -239,6 +239,8 @@ namespace ClockWidget
         public bool CalendarHolidays = true;
         public string WeekStart = "Sun";            // Sun, Mon
         public bool ChecklistHideDone;
+        public int ChecklistColumns = 1;            // 할 일 한 줄 개수
+        public string ChecklistFill = "Row";        // Row: 가로로 먼저 채움, Column: 세로로 먼저 채움
         public string WeatherPlace = "";
         public double WeatherLat, WeatherLon;
 

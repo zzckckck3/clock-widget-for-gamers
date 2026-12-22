@@ -279,6 +279,28 @@ namespace ClockWidget
             return string.Format(L.T("매일 {0}에 초기화"), x.Reset);
         }
 
+        // 항목을 행×열로 놓음. 한 줄 개수만큼 열을 만들고, 채우는 순서에 따라 가로 또는 세로로 먼저 채움
+        Grid Arrange(List<Border> lines)
+        {
+            Grid g = new Grid();
+            int cols = Math.Max(1, Math.Min(cfg.ChecklistColumns, lines.Count));
+            int rows = (lines.Count + cols - 1) / cols;
+            for (int c = 0; c < cols; c++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            for (int r = 0; r < rows; r++) g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            bool down = cfg.ChecklistFill == "Column";
+            double gap = Math.Max(10, cfg.Styles["Checklist"].Size);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int r = down ? i % rows : i / cols, c = down ? i / rows : i % cols;
+                Thickness m = lines[i].Margin;
+                lines[i].Margin = new Thickness(c > 0 ? gap : 0, m.Top, 0, m.Bottom);
+                Grid.SetRow(lines[i], r);
+                Grid.SetColumn(lines[i], c);
+                g.Children.Add(lines[i]);
+            }
+            return g;
+        }
+
         public void Render()
         {
             Root.Children.Clear();
@@ -286,7 +308,7 @@ namespace ClockWidget
             if (!cfg.ShowChecklist) return;
             TextStyle style = cfg.Styles["Checklist"];
             Root.RenderTransform = new TranslateTransform(style.OffsetX, style.OffsetY);
-            int shown = 0;
+            List<Border> lines = new List<Border>();
             foreach (CheckItem item in cfg.Checklist)
             {
                 if (item.Done && cfg.ChecklistHideDone) continue;
@@ -308,10 +330,10 @@ namespace ClockWidget
                     Render();
                     if (Changed != null) Changed();
                 });
-                Root.Children.Add(line);
-                shown++;
+                lines.Add(line);
             }
-            if (shown == 0)
+            if (lines.Count > 0) Root.Children.Add(Arrange(lines));
+            if (lines.Count == 0)
             {
                 string text = cfg.Checklist.Count == 0 ? L.T("할 일 추가...") : L.T("모두 끝냈습니다 ✓");
                 Root.Children.Add(Blocks.Clickable(Blocks.Text(cfg, "Checklist", text, 0.9), edit, 0));

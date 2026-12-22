@@ -49,6 +49,7 @@ namespace ClockWidget
             Text("Calendar", "달력");
             Text("DDay", "D-day");
             Text("Checklist", "체크리스트");
+            Add("Checklist", "할 일 한 줄 개수", 1, 6, 1, "개", delegate { return cfg.ChecklistColumns; }, delegate(double v) { cfg.ChecklistColumns = (int)v; });
             Text("Weather", "날씨");
             Text("Media", "재생 중인 곡");
             Add("", "전체 배율", 40, 400, 5, "%", delegate { return Math.Round(cfg.Scale * 100); }, delegate(double v) { cfg.Scale = v / 100; });
