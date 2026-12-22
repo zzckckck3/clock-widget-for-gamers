@@ -22,10 +22,10 @@
     <StackPanel DockPanel.Dock="Bottom">
       <Border Height="1" Background="#DDDFE5" Margin="0,10,0,10"/>
       <DockPanel Margin="0,4"><TextBlock Text="아이콘 크기" Width="100" VerticalAlignment="Center"/>
-        <TextBlock x:Name="SizeV" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+        <TextBox x:Name="SizeV" DockPanel.Dock="Right" Width="52" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
         <Slider x:Name="Size" Minimum="16" Maximum="96" LargeChange="8" VerticalAlignment="Center"/></DockPanel>
       <DockPanel Margin="0,4"><TextBlock x:Name="ColumnsT" Width="100" VerticalAlignment="Center"/>
-        <TextBlock x:Name="ColumnsV" DockPanel.Dock="Right" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+        <TextBox x:Name="ColumnsV" DockPanel.Dock="Right" Width="52" Margin="6,0,0,0" TextAlignment="Right" VerticalContentAlignment="Center"/>
         <Slider x:Name="Columns" Minimum="1" Maximum="12" LargeChange="1" VerticalAlignment="Center"/></DockPanel>
       <DockPanel Margin="0,4"><TextBlock Text="칸 위치" Width="100" VerticalAlignment="Center"/>
         <ComboBox x:Name="Dock" Width="110" SelectedIndex="0">

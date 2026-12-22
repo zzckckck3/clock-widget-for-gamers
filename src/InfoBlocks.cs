@@ -272,7 +272,7 @@ namespace ClockWidget
             {
                 if (item.Done && cfg.ChecklistHideDone) continue;
                 CheckItem x = item;
-                OutlinedText t = Blocks.Text(cfg, "Checklist", (x.Done ? "☑ " : "☐ ") + x.Text, 1);
+                OutlinedText t = Blocks.Text(cfg, "Checklist", (x.Done ? "◉ " : "○ ") + x.Text, 1);
                 t.Opacity = x.Done ? 0.45 : 1;
                 Border line = new Border();
                 line.Child = t;

@@ -163,8 +163,8 @@ namespace ClockWidget
                 Find<UIElement>("ShiftRows").Visibility = full;
                 SetSlider("MinWidth", cfg.MinWidth, "");
                 SetSlider("MinHeight", cfg.MinHeight, "");
-                if (cfg.MinWidth == 0) Find<TextBlock>("MinWidthV").Text = L.T("자동");
-                if (cfg.MinHeight == 0) Find<TextBlock>("MinHeightV").Text = L.T("자동");
+                if (cfg.MinWidth == 0) ShowValue("MinWidth", L.T("자동"));
+                if (cfg.MinHeight == 0) ShowValue("MinHeight", L.T("자동"));
                 SetSlider("Scale", Math.Round(cfg.Scale * 100), "%");
                 SetSlider("OffsetX", cfg.OffsetX, "");
                 SetSlider("OffsetY", cfg.OffsetY, "");
@@ -191,7 +191,17 @@ namespace ClockWidget
         void SetSlider(string name, double value, string unit)
         {
             Find<Slider>(name).Value = value;
-            Find<TextBlock>(name + "V").Text = value.ToString("0.#") + unit;
+            ShowValue(name, value.ToString("0.#") + unit);
+        }
+
+        void ShowValue(string name, string text) { NumberBox.Show(Find<TextBox>(name + "V"), text); }
+
+        void HookValueBoxes()
+        {
+            foreach (string name in new string[] { "ClockSize", "Outline", "ShiftX", "ShiftY", "MinWidth", "MinHeight", "Scale", "OffsetX", "OffsetY",
+                                                   "Trans", "Tint", "Radius", "Edge", "EdgeTrans", "SystemColumns" })
+                NumberBox.Hook(Find<TextBox>(name + "V"), Find<Slider>(name), name.StartsWith("Min") ? L.T("자동") : null,
+                               delegate { if (win != null) Sync(); });
         }
 
         void SelectTag(string name, string tag)
@@ -472,6 +482,7 @@ namespace ClockWidget
             BuildAlign();
             BuildFonts();
             BuildTargets();
+            HookValueBoxes();
             features.Build(Find<Panel>("Features"));
             // 영어 화면에서는 영어 요일 항목이 겹치므로 뺌
             if (L.English) for (int i = 0; i < 2; i++) Find<ComboBox>("DayFormat").Items.RemoveAt(3);

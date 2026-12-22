@@ -210,11 +210,13 @@ namespace ClockWidget
                 int index = n;
                 DockPanel row = new DockPanel();
                 row.Margin = new Thickness(0, 3, 0, 3);
-                CheckBox done = new CheckBox();
+                // 라디오 버튼 모양이지만 항목마다 따로 켜고 끔
+                RadioButton done = new RadioButton();
+                done.GroupName = x.Id;
                 done.IsChecked = x.Done;
                 done.VerticalAlignment = VerticalAlignment.Center;
                 done.Margin = new Thickness(0, 0, 8, 0);
-                done.Click += delegate { x.Done = done.IsChecked == true; Changed(); };
+                done.Click += delegate { x.Done = !x.Done; done.IsChecked = x.Done; Changed(); };
                 DockPanel.SetDock(done, Dock.Left);
                 StackPanel right = new StackPanel();
                 right.Orientation = Orientation.Horizontal;

@@ -446,6 +446,8 @@ namespace ClockWidget
                 if (cfg.Vertical) cfg.ShortcutColumnsVertical = n; else cfg.ShortcutColumns = n;
                 OptionChanged();
             };
+            NumberBox.Hook(Find<TextBox>("SizeV"), size, null, SyncOptions);
+            NumberBox.Hook(Find<TextBox>("ColumnsV"), columns, null, SyncOptions);
             ComboBox dock = Find<ComboBox>("Dock");
             dock.SelectionChanged += delegate
             {
@@ -478,9 +480,9 @@ namespace ClockWidget
             try
             {
                 Find<Slider>("Size").Value = cfg.ShortcutSize;
-                Find<TextBlock>("SizeV").Text = cfg.ShortcutSize.ToString("0");
+                NumberBox.Show(Find<TextBox>("SizeV"), cfg.ShortcutSize.ToString("0"));
                 Find<Slider>("Columns").Value = Columns;
-                Find<TextBlock>("ColumnsV").Text = Columns + L.T("개");
+                NumberBox.Show(Find<TextBox>("ColumnsV"), Columns + L.T("개"));
                 Find<TextBlock>("ColumnsT").Text = cfg.Vertical ? L.T("한 줄 (세로)") : L.T("한 줄 (가로)");
                 foreach (ComboBoxItem i in Find<ComboBox>("Dock").Items) if ((string)i.Tag == cfg.ShortcutDock) i.IsSelected = true;
                 Find<CheckBox>("Names").IsChecked = cfg.ShortcutNames;

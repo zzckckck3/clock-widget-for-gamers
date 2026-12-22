@@ -373,6 +373,7 @@ namespace ClockWidget
             { "한글날", "Hangeul Day" },
             { "성탄절", "Christmas" },
             { "대체공휴일", "Substitute holiday" },
+            { "{0} ~ {1} 사이 숫자를 적고 Enter", "Type a number from {0} to {1}, then Enter" },
         };
     }
 }

@@ -131,9 +131,10 @@ namespace ClockWidget
         public int Corners = 15;            // 둥글게 할 모서리 비트(왼쪽 위=1, 오른쪽 위=2, 오른쪽 아래=4, 왼쪽 아래=8)
 
         public bool ShowShortcuts = true, ShortcutNames = false, ShortcutAdd = true;
-        public string ShortcutDock = "Bottom";
-        public double ShortcutSize = 36;
-        public int ShortcutColumns = 6, ShortcutColumnsVertical = 2;
+        // 처음 실행: 왼쪽부터 바로가기 칸, 시스템 사용량, 시계
+        public string ShortcutDock = "Left";
+        public double ShortcutSize = 28;
+        public int ShortcutColumns = 2, ShortcutColumnsVertical = 2;
 
         // 글자 종류와 설정 창에 보이는 이름
         public static readonly string[][] TextKinds =
@@ -153,7 +154,7 @@ namespace ClockWidget
             { "Calendar", new TextStyle(12, "Normal") }, { "DDay", new TextStyle(14, "Normal") },
             { "Checklist", new TextStyle(13, "Normal") }, { "Weather", new TextStyle(14, "Normal") }, { "Media", new TextStyle(12, "Normal") }
         };
-        public string DateFormat = "Korean", DayFormat = "Full";
+        public string DateFormat = "Korean", DayFormat = "English";
         public string DayPlace = "Right";       // 날짜를 기준으로 한 요일 자리
         public string DatePlace = "Below";      // 시간을 기준으로 한 날짜 자리
         public string AlignX = "Center", AlignY = "Center";     // 위젯 안에서 시계가 놓이는 자리
@@ -162,15 +163,15 @@ namespace ClockWidget
         public bool Freeform;                                   // 자유 배치
         public string Layout = "";                              // 자유 배치에서 블록 자리 ("Time:10,20;Date:12,90")
 
-        public bool ShowTime = true, ShowDate = true, ShowYear = true, ShowWeekday = true, ShowAmPm = true, ShowAlarm = true;
+        public bool ShowTime = true, ShowDate = true, ShowYear = false, ShowWeekday = true, ShowAmPm = true, ShowAlarm = true;
         public bool ShowBack = true, ShowPhoto = true, ShowBorder = true, ShowOutline = true;
         public bool Snap = true, Locked = false, WheelZoom = true, ResizeHandle = true;
 
-        public bool ShowSystem = true, SysCpu = true, SysRam = true, SysGpu = true, SysGpuTemp = true, SysPcTemp = true, SysBars = true;
-        public string SystemDock = "Bottom";
+        public bool ShowSystem = true, SysCpu = true, SysRam = true, SysGpu = true, SysGpuTemp = false, SysPcTemp = false, SysBars = true;
+        public string SystemDock = "Left";
         public string BarColor = "";            // 비어 있으면 시스템 사용량 글자 색을 따름
         public int SystemColumns = 3;
-        public bool SysVram, SysNet;
+        public bool SysVram = true, SysNet;
 
         // 추가 블록
         public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;
