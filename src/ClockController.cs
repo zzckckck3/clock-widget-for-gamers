@@ -364,7 +364,11 @@ namespace ClockWidget
                 if (a == null) continue;            // 자리가 없으면(꺼진 블록) 화면에서 뺌
                 Grid host = new Grid();
                 host.Margin = new Thickness(gap / 2);
-                host.VerticalAlignment = a.Box ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+                // 테두리·배경은 블록에 꼭 맞게(안쪽 여백 그대로) 감쌈. 영역 너비를 채우는 곡 칸만 영역 전체를 감쌈
+                bool fills = key == "Media";
+                host.VerticalAlignment = a.Box && fills ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+                host.HorizontalAlignment = fills ? HorizontalAlignment.Stretch
+                    : (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), a.Align);
                 Grid.SetRow(host, a.Row); Grid.SetColumn(host, a.Col);
                 Grid.SetRowSpan(host, a.RowSpan); Grid.SetColumnSpan(host, a.ColSpan);
                 e.HorizontalAlignment = (HorizontalAlignment)Enum.Parse(typeof(HorizontalAlignment), a.Align);
@@ -373,7 +377,7 @@ namespace ClockWidget
                 e.Margin = new Thickness(0);
                 if (a.Box)
                 {
-                    // 영역 전체를 채우는 상자를 블록 뒤에 깔고, 블록은 테두리+안쪽 여백만큼 안으로 들임
+                    // 상자를 블록 뒤에 깔고, 블록은 테두리+안쪽 여백만큼 안으로 들임
                     Border box = new Border();
                     box.Tag = BoxTag;
                     box.IsHitTestVisible = false;
