@@ -15,7 +15,7 @@ A desktop clock widget for Windows. It runs from a single `ClockWidget.exe` with
 - **Clock**: digital (12/24-hour, optional seconds) or analog with 5 faces, plus date, weekday and next alarm
 - **Grid layout**: arrange blocks on a rows × columns grid; merge cells so a block spans several, set alignment, and give any area its own border & background (color, transparency, border width, corner radius, padding)
 - **Blocks**: shortcuts, system usage, clock, calendar, D-day, checklist, weather and now playing — turn each on or off
-- **System usage**: CPU, RAM, GPU, VRAM, GPU temperature, PC temperature and network speed (only items your PC reports are shown); items per row is adjustable
+- **System usage**: CPU, CPU power, RAM, GPU, GPU temperature, GPU power, VRAM, PC temperature and network speed (only items your PC reports are shown); items per row is adjustable. CPU power comes from the Windows energy meter; GPU power from the AMD (ADL) or NVIDIA (NVML) driver. No admin rights needed. CPU core temperature is not available because it needs a kernel driver.
 - **Shortcut panel**: launch programs and websites with one click; rename, change icons or show short text with your own colors instead, reorder, resize, set icons per row, spacing and padding
 - **Calendar**: monthly calendar with Korean public holidays and D-day dots
 - **D-day**: countdowns such as `D-12`, optionally repeating every year

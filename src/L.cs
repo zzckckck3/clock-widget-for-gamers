@@ -431,6 +431,9 @@ namespace ClockWidget
             { "시계 위치·크기, 배치, 바탕 사진, 색, 글자, 바로가기, 날씨 지역과 모든 표시 설정을 저장합니다. 알람, 체크리스트, D-day, 언어, 단축키, 전체 화면 동작, 업데이트 확인은 바꾸지 않습니다.", "Saves the clock's position and size, layout, background photo, colors, text, shortcuts, weather location and all display options. Alarms, checklist, D-days, language, hotkeys, full-screen behavior and the update check are left as they are." },
             { "이 글꼴을 쓰는 프리셋이 있습니다: {0}\n지우면 이 프리셋을 불러올 때 기본 글꼴로 보입니다.", "These presets use this font: {0}\nIf you remove it, they will show the default font when loaded." },
             { "행이나 열을 줄이면 이 블록이 배치에서 빠집니다: {0}\n계속할까요? 다시 늘리면 같은 자리에 돌아옵니다.", "Reducing rows or columns removes these blocks from the layout: {0}\nContinue? They come back to the same place if you add the rows or columns again." },
+            { "CPU 전력", "CPU power" },
+            { "GPU 전력", "GPU power" },
+            { "전력 제한 {0:0}W", "Power limit {0:0}W" },
         };
     }
 }

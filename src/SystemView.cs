@@ -21,6 +21,17 @@ namespace ClockWidget
             public OutlinedText Value;
             public Border Fill;
             public FrameworkElement Cell;
+            public double Scale = 100;  // 막대가 가득 차는 값. 전력(W)은 이 값과 지금까지 본 최고값 중 큰 쪽
+            public double Peak;
+        }
+
+        // 막대 끝 값. 그래픽 카드 전력은 드라이버가 알려 준 전력 제한이 있으면 그 값
+        double Full(Meter m, double v)
+        {
+            if (m.Unit != "W") return m.Scale;
+            if (m.Name == "GPU 전력" && last.GpuPowerLimit > 0) return last.GpuPowerLimit;
+            m.Peak = Math.Max(m.Peak, v);
+            return Math.Max(m.Scale, m.Peak);
         }
 
         readonly Settings cfg;
@@ -37,9 +48,13 @@ namespace ClockWidget
             this.cfg = cfg;
             grid = (UniformGrid)clock.FindName("SystemGrid");
             Add("CPU", "%", 0, delegate { return cfg.SysCpu; }, delegate(SystemSample s) { return s.Cpu; });
+            Add("CPU 전력", "W", SystemMonitor.CpuPower, delegate { return cfg.SysCpuPower; }, delegate(SystemSample s) { return s.CpuPower; });
+            meters[meters.Count - 1].Scale = 120;
             Add("RAM", "%", 0, delegate { return cfg.SysRam; }, delegate(SystemSample s) { return s.Ram; });
             Add("GPU", "%", SystemMonitor.Gpu, delegate { return cfg.SysGpu; }, delegate(SystemSample s) { return s.Gpu; });
             Add("GPU 온도", "°C", SystemMonitor.GpuTemp, delegate { return cfg.SysGpuTemp; }, delegate(SystemSample s) { return s.GpuTemp; });
+            Add("GPU 전력", "W", SystemMonitor.GpuPower, delegate { return cfg.SysGpuPower; }, delegate(SystemSample s) { return s.GpuPower; });
+            meters[meters.Count - 1].Scale = 250;
             Add("PC 온도", "°C", SystemMonitor.PcTemp, delegate { return cfg.SysPcTemp; }, delegate(SystemSample s) { return s.PcTemp; });
             Add("VRAM", "%", SystemMonitor.Vram, delegate { return cfg.SysVram; }, delegate(SystemSample s) { return s.Vram; });
             Add("네트워크", "", SystemMonitor.Net, delegate { return cfg.SysNet; }, delegate(SystemSample s) { return s.NetDown; });
@@ -84,7 +99,8 @@ namespace ClockWidget
             // 켠 항목만 읽게 함
             monitor.Want((cfg.SysGpu ? SystemMonitor.Gpu : 0) | (cfg.SysGpuTemp ? SystemMonitor.GpuTemp : 0) |
                          (cfg.SysPcTemp ? SystemMonitor.PcTemp : 0) | (cfg.SysVram ? SystemMonitor.Vram : 0) |
-                         (cfg.SysNet ? SystemMonitor.Net : 0));
+                         (cfg.SysNet ? SystemMonitor.Net : 0) | (cfg.SysCpuPower ? SystemMonitor.CpuPower : 0) |
+                         (cfg.SysGpuPower ? SystemMonitor.GpuPower : 0));
             monitor.Active = visible && cfg.ShowSystem;
             grid.Children.Clear();
             foreach (Meter m in meters) m.Cell = null;
@@ -181,8 +197,9 @@ namespace ClockWidget
                 shown++;
                 if (v == null) continue;
                 m.Value.Text = m.Format != null ? m.Format(last) : v.Value.ToString("0") + m.Unit;
-                if (m.Fill != null) m.Fill.Width = barWidth * Math.Min(100, v.Value) / 100;
+                if (m.Fill != null) m.Fill.Width = barWidth * Math.Min(1, Math.Max(0, v.Value) / Full(m, v.Value));
                 if (m.Name == "RAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.RamUsedGb, last.RamTotalGb);
+                if (m.Name == "GPU 전력" && last.GpuPowerLimit > 0) m.Cell.ToolTip = string.Format(L.T("전력 제한 {0:0}W"), last.GpuPowerLimit);
                 if (m.Name == "VRAM") m.Cell.ToolTip = string.Format("{0:0.0} / {1:0.0} GB", last.VramUsedGb, last.VramTotalGb);
             }
             grid.Columns = Math.Max(1, Math.Min(shown, cfg.SystemColumns));

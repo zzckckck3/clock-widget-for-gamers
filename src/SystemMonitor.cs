@@ -8,8 +8,9 @@ namespace ClockWidget
     // 읽을 수 없는 항목은 null
     class SystemSample
     {
-        public double? Cpu, Ram, Gpu, GpuTemp, PcTemp, Vram, NetDown, NetUp;
+        public double? Cpu, Ram, Gpu, GpuTemp, PcTemp, Vram, NetDown, NetUp, CpuPower, GpuPower;
         public double RamUsedGb, RamTotalGb, VramUsedGb, VramTotalGb;
+        public double GpuPowerLimit;    // 그래픽 카드 전력 제한(W). 모르면 0
         public int Items;       // 이번에 읽으려 한 항목(SystemMonitor.Gpu 등)
     }
 
@@ -19,15 +20,15 @@ namespace ClockWidget
         const int IntervalMs = 2000;
 
         // 읽을 항목(Want). CPU와 RAM은 가벼워서 늘 읽음
-        public const int Gpu = 1, GpuTemp = 2, PcTemp = 4, Vram = 8, Net = 16, All = 31;
+        public const int Gpu = 1, GpuTemp = 2, PcTemp = 4, Vram = 8, Net = 16, CpuPower = 32, GpuPower = 64, All = 127;
 
         readonly Action<SystemSample> report;
         readonly ManualResetEvent active = new ManualResetEvent(false);
         Thread thread;
 
         // 항목마다 따로 묶어서, 끈 항목은 모으지도 않음("GPU Engine(*)"은 특히 무거움)
-        IntPtr gpuQuery, zoneQuery, vramQuery, netQuery;
-        IntPtr gpuCounter, preciseCounter, zoneCounter, vramCounter, downCounter, upCounter;
+        IntPtr gpuQuery, zoneQuery, vramQuery, netQuery, energyQuery;
+        IntPtr gpuCounter, preciseCounter, zoneCounter, vramCounter, downCounter, upCounter, energyCounter;
         int collected;      // 지난번에 모은 묶음
         volatile int wanted = All;
         double vramTotal = -1;
@@ -85,6 +86,12 @@ namespace ClockWidget
                     s.NetUp = Try(delegate { return Busiest(upCounter); });
                 }
                 if ((want & GpuTemp) != 0) s.GpuTemp = Try(ReadGpuTemperature);
+                if ((want & CpuPower) != 0 && Collect(energyQuery)) s.CpuPower = Try(ReadCpuPower);
+                if ((want & GpuPower) != 0)
+                {
+                    try { double limit; s.GpuPower = ClockWidget.GpuPower.Read(out limit); s.GpuPowerLimit = limit; }
+                    catch (Exception) { }
+                }
                 collected = want;
                 report(s);
                 Thread.Sleep(IntervalMs);
@@ -135,6 +142,8 @@ namespace ClockWidget
             if (zoneQuery != IntPtr.Zero && PdhAddEnglishCounter(zoneQuery, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out zoneCounter) != 0) zoneCounter = IntPtr.Zero;
             vramQuery = Open(out vramCounter, @"\GPU Adapter Memory(*)\Dedicated Usage");
             netQuery = Open(out downCounter, @"\Network Interface(*)\Bytes Received/sec");
+            // CPU 전력: 윈도우가 CPU의 전력 센서(RAPL)를 "Energy Meter"로 보여 줌. 단위는 mW
+            energyQuery = Open(out energyCounter, @"\Energy Meter(*)\Power");
             if (netQuery != IntPtr.Zero && PdhAddEnglishCounter(netQuery, @"\Network Interface(*)\Bytes Sent/sec", IntPtr.Zero, out upCounter) != 0) upCounter = IntPtr.Zero;
             // 켜 둔 묶음만 한 번 모아 둠(첫 읽기부터 초당 값이 나오게)
             int want = wanted;
@@ -218,6 +227,17 @@ namespace ClockWidget
             double max = 0;
             foreach (KeyValuePair<string, double> i in items) max = Math.Max(max, i.Value);
             return max;
+        }
+
+        // CPU 패키지 전체 전력(W). 코어별 값은 패키지에 포함되므로 *_PKG만 더함(CPU가 여러 개면 합)
+        double? ReadCpuPower()
+        {
+            List<KeyValuePair<string, double>> items = ReadArray(energyCounter);
+            if (items == null) return null;
+            double? sum = null;
+            foreach (KeyValuePair<string, double> i in items)
+                if (i.Key != null && i.Key.EndsWith("_PKG", StringComparison.OrdinalIgnoreCase)) sum = (sum ?? 0) + i.Value / 1000;
+            return sum;
         }
 
         double? ReadZones()

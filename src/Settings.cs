@@ -233,6 +233,7 @@ namespace ClockWidget
         // 2.2부터 한 줄 개수를 어느 배치에서나 그대로 씀. 이 값이 없는 이전 설정은 보이던 모양을 지키도록 옮김
         public bool SystemColumnsEverywhere = true;
         public bool SysVram = true, SysNet;
+        public bool SysCpuPower, SysGpuPower;      // CPU 전력, 그래픽 카드 전력(W)
 
         // 추가 블록
         public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;

@@ -279,9 +279,11 @@ namespace ClockWidget
             t.Add(new Toggle("동작", "24시간제", delegate { return cfg.Use24; }, delegate(bool v) { cfg.Use24 = v; }));
             t.Add(new Toggle("동작", "시작 시 자동 실행", delegate { return AutoStart.Enabled; }, delegate(bool v) { AutoStart.Enabled = v; }));
             t.Add(new Toggle("시스템", "CPU 사용량", delegate { return cfg.SysCpu; }, delegate(bool v) { cfg.SysCpu = v; }));
+            t.Add(new Toggle("시스템", "CPU 전력", delegate { return cfg.SysCpuPower; }, delegate(bool v) { cfg.SysCpuPower = v; }));
             t.Add(new Toggle("시스템", "RAM 사용량", delegate { return cfg.SysRam; }, delegate(bool v) { cfg.SysRam = v; }));
             t.Add(new Toggle("시스템", "GPU 사용량", delegate { return cfg.SysGpu; }, delegate(bool v) { cfg.SysGpu = v; }));
             t.Add(new Toggle("시스템", "GPU 온도", delegate { return cfg.SysGpuTemp; }, delegate(bool v) { cfg.SysGpuTemp = v; }));
+            t.Add(new Toggle("시스템", "GPU 전력", delegate { return cfg.SysGpuPower; }, delegate(bool v) { cfg.SysGpuPower = v; }));
             t.Add(new Toggle("시스템", "PC 온도", delegate { return cfg.SysPcTemp; }, delegate(bool v) { cfg.SysPcTemp = v; }));
             t.Add(new Toggle("시스템", "VRAM 사용량", delegate { return cfg.SysVram; }, delegate(bool v) { cfg.SysVram = v; }));
             t.Add(new Toggle("시스템", "네트워크 속도", delegate { return cfg.SysNet; }, delegate(bool v) { cfg.SysNet = v; }));
