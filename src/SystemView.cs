@@ -14,7 +14,7 @@ namespace ClockWidget
         {
             public bool Seen;   // 한 번이라도 읽었으면 잠깐 못 읽어도 숨기지 않음
             public int Item;    // SystemMonitor의 읽을 항목(0이면 늘 읽음)
-            public string Name, Unit;
+            public string Key, Name, Unit;
             public Func<bool> Enabled;
             public Func<SystemSample, double?> Read;
             public Func<SystemSample, string> Format;   // 값 글자를 따로 만들 때(막대 없음)
@@ -42,6 +42,27 @@ namespace ClockWidget
         double barWidth;
 
         public event Action Updated;
+
+        // 항목 열쇠와 화면 이름(기본 순서)
+        public static readonly string[] Keys = { "Cpu", "CpuPower", "Ram", "Gpu", "GpuTemp", "GpuPower", "PcTemp", "Vram", "Net" };
+        public static readonly string[] Names = { "CPU", "CPU 전력", "RAM", "GPU", "GPU 온도", "GPU 전력", "PC 온도", "VRAM", "네트워크" };
+
+        // 사용자가 정한 순서. 빠진 항목은 기본 순서대로 뒤에 붙임
+        public static List<string> Order(Settings cfg)
+        {
+            List<string> list = new List<string>();
+            foreach (string k in (cfg.SystemOrder ?? "").Split(','))
+                if (Array.IndexOf(Keys, k.Trim()) >= 0 && !list.Contains(k.Trim())) list.Add(k.Trim());
+            foreach (string k in Keys) if (!list.Contains(k)) list.Add(k);
+            return list;
+        }
+
+        List<Meter> Ordered()
+        {
+            List<Meter> list = new List<Meter>();
+            foreach (string k in Order(cfg)) foreach (Meter m in meters) if (m.Key == k) list.Add(m);
+            return list;
+        }
 
         public SystemView(Settings cfg, Window clock)
         {
@@ -78,6 +99,7 @@ namespace ClockWidget
         void Add(string name, string unit, int item, Func<bool> enabled, Func<SystemSample, double?> read)
         {
             Meter m = new Meter();
+            m.Key = Keys[Array.IndexOf(Names, name)];
             m.Name = name; m.Unit = unit; m.Item = item; m.Enabled = enabled; m.Read = read;
             meters.Add(m);
         }
@@ -117,7 +139,8 @@ namespace ClockWidget
             double size = style.Size;
             grid.RenderTransform = new TranslateTransform(style.OffsetX, style.OffsetY);
             barWidth = size * 7.4;
-            foreach (Meter m in meters)
+            double gx = Math.Max(0, cfg.SystemGapX) / 2, gy = Math.Max(0, cfg.SystemGapY) / 2;
+            foreach (Meter m in Ordered())
             {
                 if (!m.Enabled()) continue;
                 OutlinedText name = Label(L.T(m.Name));
@@ -127,7 +150,7 @@ namespace ClockWidget
                 DockPanel line = new DockPanel();
                 StackPanel cell = new StackPanel();
                 cell.Width = barWidth;
-                cell.Margin = new Thickness(6, 3, 6, 3);
+                cell.Margin = new Thickness(gx, gy, gx, gy);
                 if (m.Format == null)
                 {
                     DockPanel.SetDock(m.Value, Dock.Right);
@@ -183,7 +206,7 @@ namespace ClockWidget
         void Show()
         {
             int shown = 0;
-            foreach (Meter m in meters)
+            foreach (Meter m in Ordered())
             {
                 if (m.Cell == null) continue;
                 double? v = last == null ? null : m.Read(last);

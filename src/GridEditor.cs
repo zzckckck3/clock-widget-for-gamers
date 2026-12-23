@@ -226,6 +226,8 @@ namespace ClockWidget
             p.Children.Add(Spacing("블록 사이 간격", 0, 60, delegate { return cfg.GridGap; }, delegate(double v) { cfg.GridGap = v; }));
             p.Children.Add(Spacing("바로가기 아이콘 사이 간격", 0, 40, delegate { return cfg.ShortcutGap; }, delegate(double v) { cfg.ShortcutGap = v; }));
             p.Children.Add(Spacing("바로가기 칸 안쪽 여백", 0, 30, delegate { return cfg.ShortcutPadding; }, delegate(double v) { cfg.ShortcutPadding = v; }));
+            p.Children.Add(Spacing("시스템 항목 사이 간격", 0, 40, delegate { return cfg.SystemGapX; }, delegate(double v) { cfg.SystemGapX = v; }));
+            p.Children.Add(Spacing("시스템 줄 간격", 0, 30, delegate { return cfg.SystemGapY; }, delegate(double v) { cfg.SystemGapY = v; }));
             p.Children.Add(Note(L.T("영역 하나의 안쪽 여백은 그 영역의 테두리·배경에서 정합니다.")));
             Refresh();
         }

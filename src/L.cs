@@ -434,6 +434,13 @@ namespace ClockWidget
             { "CPU 전력", "CPU power" },
             { "GPU 전력", "GPU power" },
             { "전력 제한 {0:0}W", "Power limit {0:0}W" },
+            { "항목 사이 간격", "Item spacing" },
+            { "줄 간격", "Row spacing" },
+            { "항목 순서", "Item order" },
+            { "기본 순서", "Default order" },
+            { "위에서부터 한 줄 개수만큼 왼쪽에서 오른쪽으로 채웁니다. 꺼진 항목은 건너뜁니다.", "Items fill each row left to right from the top of the list. Items that are off are skipped." },
+            { "시스템 항목 사이 간격", "System item spacing" },
+            { "시스템 줄 간격", "System row spacing" },
         };
     }
 }

@@ -70,11 +70,12 @@ namespace ClockWidget
                 s.Cpu = Try(ReadCpu);
                 try { ReadRam(s); } catch (Exception) { }
                 // 초당 값(GPU 사용량, 네트워크)은 두 번 모아야 나오므로, 쉬던 묶음을 다시 켜면 잠깐 사이를 두고 한 번 더 모음
-                int fresh = want & ~collected & (Gpu | Net);
+                int fresh = want & ~collected & (Gpu | Net | CpuPower);
                 if (fresh != 0)
                 {
                     if ((fresh & Gpu) != 0) Collect(gpuQuery);
                     if ((fresh & Net) != 0) Collect(netQuery);
+                    if ((fresh & CpuPower) != 0) Collect(energyQuery);
                     Thread.Sleep(250);
                 }
                 if ((want & Gpu) != 0 && Collect(gpuQuery)) s.Gpu = Try(ReadGpu);
@@ -149,6 +150,7 @@ namespace ClockWidget
             int want = wanted;
             if ((want & Gpu) != 0) Collect(gpuQuery);
             if ((want & Net) != 0) Collect(netQuery);
+            if ((want & CpuPower) != 0) Collect(energyQuery);
             collected = want;
         }
 

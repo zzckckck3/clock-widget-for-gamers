@@ -175,6 +175,9 @@ namespace ClockWidget
                 SetSlider("OffsetY", cfg.OffsetY, "");
                 foreach (ToggleButton b in Find<Panel>("Align").Children) b.IsChecked = (string)b.Tag == cfg.AlignX + "," + cfg.AlignY;
                 SetSlider("SystemColumns", cfg.SystemColumns, L.T("개"));
+                SetSlider("SystemGapX", cfg.SystemGapX, "");
+                SetSlider("SystemGapY", cfg.SystemGapY, "");
+                FillSystemOrder(null);
                 Find<CheckBox>("ShowSystem").IsChecked = cfg.ShowSystem;
                 SyncNote();
                 SetSlider("Trans", cfg.Transparency, "%");
@@ -194,6 +197,40 @@ namespace ClockWidget
 
         static readonly int[] CornerBits = { 1, 2, 4, 8 };
 
+        // 시스템 사용량 항목 순서 목록. keep이 있으면 그 항목을 골라 둠
+        void FillSystemOrder(string keep)
+        {
+            ListBox list = Find<ListBox>("SystemOrderList");
+            if (keep == null && list.SelectedItem is ListBoxItem) keep = (string)((ListBoxItem)list.SelectedItem).Tag;
+            list.Items.Clear();
+            foreach (string k in SystemView.Order(cfg))
+            {
+                ListBoxItem i = new ListBoxItem();
+                i.Tag = k;
+                i.Content = L.T(SystemView.Names[Array.IndexOf(SystemView.Keys, k)]);
+                i.Padding = new Thickness(6, 3, 6, 3);
+                list.Items.Add(i);
+                if (k == keep) i.IsSelected = true;
+            }
+        }
+
+        void MoveSystem(int step)
+        {
+            ListBox list = Find<ListBox>("SystemOrderList");
+            ListBoxItem sel = list.SelectedItem as ListBoxItem;
+            if (sel == null) return;
+            List<string> order = SystemView.Order(cfg);
+            string key = (string)sel.Tag;
+            int at = order.IndexOf(key), to = at + step;
+            if (to < 0 || to >= order.Count) return;
+            order.RemoveAt(at);
+            order.Insert(to, key);
+            cfg.SystemOrder = string.Join(",", order.ToArray());
+            FillSystemOrder(key);
+            list.ScrollIntoView(list.SelectedItem);
+            Apply(layoutChanged);
+        }
+
         void SetSlider(string name, double value, string unit)
         {
             Find<Slider>(name).Value = value;
@@ -205,7 +242,7 @@ namespace ClockWidget
         void HookValueBoxes()
         {
             foreach (string name in new string[] { "ClockSize", "Outline", "ShiftX", "ShiftY", "MinWidth", "MinHeight", "Scale", "OffsetX", "OffsetY",
-                                                   "Trans", "Tint", "Radius", "Edge", "EdgeTrans", "SystemColumns" })
+                                                   "Trans", "Tint", "Radius", "Edge", "EdgeTrans", "SystemColumns", "SystemGapX", "SystemGapY" })
                 NumberBox.Hook(Find<TextBox>(name + "V"), Find<Slider>(name), name.StartsWith("Min") ? L.T("자동") : null,
                                delegate { if (win != null) Sync(); });
         }
@@ -540,6 +577,11 @@ namespace ClockWidget
             HookLayout("OffsetX", 1, delegate(double v) { cfg.OffsetX = v; });
             HookLayout("OffsetY", 1, delegate(double v) { cfg.OffsetY = v; });
             HookLayout("SystemColumns", 1, delegate(double v) { cfg.SystemColumns = (int)v; });
+            HookLayout("SystemGapX", 1, delegate(double v) { cfg.SystemGapX = v; });
+            HookLayout("SystemGapY", 1, delegate(double v) { cfg.SystemGapY = v; });
+            Find<Button>("SystemUp").Click += delegate { MoveSystem(-1); };
+            Find<Button>("SystemDown").Click += delegate { MoveSystem(1); };
+            Find<Button>("SystemOrderReset").Click += delegate { cfg.SystemOrder = ""; FillSystemOrder(null); Apply(layoutChanged); };
             Find<Button>("OutlinePick").Click += delegate { OpenColor("테두리:" + kind); };
 
             ControlTemplate flat = (ControlTemplate)XamlReader.Parse(FlatButton);

@@ -234,6 +234,8 @@ namespace ClockWidget
         public bool SystemColumnsEverywhere = true;
         public bool SysVram = true, SysNet;
         public bool SysCpuPower, SysGpuPower;      // CPU 전력, 그래픽 카드 전력(W)
+        public double SystemGapX = 12, SystemGapY = 6;  // 시스템 사용량 항목 사이 좌우·위아래 간격
+        public string SystemOrder = "";             // 시스템 사용량 항목 순서(SystemView.Keys를 쉼표로). 비면 기본 순서
 
         // 추가 블록
         public bool ShowAnalog, ShowCalendar, ShowDDay, ShowChecklist, ShowWeather, ShowMedia;

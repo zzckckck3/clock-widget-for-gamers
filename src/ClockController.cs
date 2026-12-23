@@ -375,6 +375,7 @@ namespace ClockWidget
                 if (key == "Media") { media.Align = a.Align; e.HorizontalAlignment = HorizontalAlignment.Stretch; }   // 곡 칸은 영역 너비를 채움
                 e.VerticalAlignment = VerticalAlignment.Center;
                 e.Margin = new Thickness(0);
+                Panel holder = host;
                 if (a.Box)
                 {
                     // 상자를 블록 뒤에 깔고, 블록은 테두리+안쪽 여백만큼 안으로 들임
@@ -386,15 +387,20 @@ namespace ClockWidget
                     box.BorderThickness = new Thickness(a.BorderWidth);
                     box.CornerRadius = new CornerRadius(a.Radius);
                     host.Children.Add(box);
-                    e.Margin = new Thickness(a.BorderWidth + a.Padding);
+                    // 블록은 다시 그릴 때 자기 Margin을 바꾸므로, 여백은 블록을 담는 칸에 둠
+                    Grid pad = new Grid();
+                    pad.Tag = PadTag;
+                    pad.Margin = new Thickness(a.BorderWidth + a.Padding);
+                    host.Children.Add(pad);
+                    holder = pad;
                 }
-                host.Children.Add(e);
+                holder.Children.Add(e);
                 gridLayer.Children.Add(host);
             }
             SyncGridHosts();
         }
 
-        const string BoxTag = "GridBox";
+        const string BoxTag = "GridBox", PadTag = "GridPad";
 
         static Brush AlphaBrush(string hex, int opacity)
         {
@@ -413,7 +419,12 @@ namespace ClockWidget
                 Grid host = (Grid)h;
                 bool any = false;
                 foreach (UIElement e in host.Children)
-                    if (e.Visibility == Visibility.Visible && !BoxTag.Equals(((FrameworkElement)e).Tag)) any = true;   // 상자만 남으면 숨김
+                {
+                    object tag = ((FrameworkElement)e).Tag;
+                    if (BoxTag.Equals(tag)) continue;       // 상자만 남으면 숨김
+                    if (PadTag.Equals(tag)) { foreach (UIElement b in ((Panel)e).Children) if (b.Visibility == Visibility.Visible) any = true; }
+                    else if (e.Visibility == Visibility.Visible) any = true;
+                }
                 host.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             }
         }
