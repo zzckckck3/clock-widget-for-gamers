@@ -589,8 +589,10 @@ namespace ClockWidget
                 delegate(double v) { edit(delegate(GridArea a) { a.BorderWidth = v; }); }));
             p.Children.Add(SliderRow(L.T("모서리 둥글기"), 0, 40, 1, first.Radius, "px",
                 delegate(double v) { edit(delegate(GridArea a) { a.Radius = v; }); }));
-            p.Children.Add(SliderRow(L.T("안쪽 여백"), 0, 40, 1, first.Padding, "px",
+            p.Children.Add(SliderRow(L.T("좌우 여백"), 0, 60, 1, first.Padding, "px",
                 delegate(double v) { edit(delegate(GridArea a) { a.Padding = v; }); }));
+            p.Children.Add(SliderRow(L.T("상하 여백"), 0, 60, 1, first.PaddingY, "px",
+                delegate(double v) { edit(delegate(GridArea a) { a.PaddingY = v; }); }));
 
             Button close = new Button();
             close.Content = L.T("닫기");

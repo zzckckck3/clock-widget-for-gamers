@@ -390,7 +390,7 @@ namespace ClockWidget
                     // 블록은 다시 그릴 때 자기 Margin을 바꾸므로, 여백은 블록을 담는 칸에 둠
                     Grid pad = new Grid();
                     pad.Tag = PadTag;
-                    pad.Margin = new Thickness(a.BorderWidth + a.Padding);
+                    pad.Margin = new Thickness(a.BorderWidth + a.Padding, a.BorderWidth + a.PaddingY, a.BorderWidth + a.Padding, a.BorderWidth + a.PaddingY);
                     host.Children.Add(pad);
                     holder = pad;
                 }

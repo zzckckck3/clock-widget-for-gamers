@@ -16,7 +16,8 @@ namespace ClockWidget
         public bool Box;
         public string BoxColor = DefBoxColor, BorderColor = DefBorderColor;
         public int BoxOpacity = DefBoxOpacity, BorderOpacity = DefBorderOpacity;   // 0~100
-        public double BorderWidth = DefBorderWidth, Radius = DefRadius, Padding = DefPadding;
+        public double BorderWidth = DefBorderWidth, Radius = DefRadius, Padding = DefPadding;    // Padding은 좌우 여백
+        public double PaddingY = DefPadding;    // 위아래 여백
 
         public const string DefBoxColor = "#000000", DefBorderColor = "#FFFFFF";
         public const int DefBoxOpacity = 25, DefBorderOpacity = 35;
@@ -28,7 +29,7 @@ namespace ClockWidget
             get
             {
                 return Box || BoxColor != DefBoxColor || BorderColor != DefBorderColor || BoxOpacity != DefBoxOpacity
-                    || BorderOpacity != DefBorderOpacity || BorderWidth != DefBorderWidth || Radius != DefRadius || Padding != DefPadding;
+                    || BorderOpacity != DefBorderOpacity || BorderWidth != DefBorderWidth || Radius != DefRadius || Padding != DefPadding || PaddingY != DefPadding;
             }
         }
 
@@ -37,7 +38,7 @@ namespace ClockWidget
             Align = from.Align;
             Box = from.Box; BoxColor = from.BoxColor; BorderColor = from.BorderColor;
             BoxOpacity = from.BoxOpacity; BorderOpacity = from.BorderOpacity;
-            BorderWidth = from.BorderWidth; Radius = from.Radius; Padding = from.Padding;
+            BorderWidth = from.BorderWidth; Radius = from.Radius; Padding = from.Padding; PaddingY = from.PaddingY;
         }
 
         public bool Covers(int r, int c) { return r >= Row && r < Row + RowSpan && c >= Col && c < Col + ColSpan; }
@@ -152,7 +153,7 @@ namespace ClockWidget
                 if (a.HasBoxStyle)
                     s.Append(',').Append(a.Box ? "box" : "nobox").Append(',').Append(a.BoxColor).Append(',').Append(a.BoxOpacity)
                      .Append(',').Append(a.BorderColor).Append(',').Append(a.BorderOpacity)
-                     .Append(',').Append(Num(a.BorderWidth)).Append(',').Append(Num(a.Radius)).Append(',').Append(Num(a.Padding));
+                     .Append(',').Append(Num(a.BorderWidth)).Append(',').Append(Num(a.Radius)).Append(',').Append(Num(a.Padding)).Append(',').Append(Num(a.PaddingY));
                 s.Append(';');
             }
             return s.ToString();
@@ -208,6 +209,8 @@ namespace ClockWidget
                         a.BorderWidth = ParseNum(n[10], 0, 20, GridArea.DefBorderWidth);
                         a.Radius = ParseNum(n[11], 0, 100, GridArea.DefRadius);
                         a.Padding = ParseNum(n[12], 0, 60, GridArea.DefPadding);
+                        // 위아래 여백이 따로 없던 이전 버전은 한 값을 네 방향에 썼음
+                        a.PaddingY = n.Length > 13 ? ParseNum(n[13], 0, 60, GridArea.DefPadding) : a.Padding;
                     }
                     if (g.Find(key) == null) g.Areas.Add(a);
                 }

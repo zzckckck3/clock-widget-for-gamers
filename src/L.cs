@@ -389,7 +389,6 @@ namespace ClockWidget
             { "테두리 투명도|테두리·배경", "Border transparency" },
             { "여기에 놓을 블록", "Block to place here" },
             { "모서리 둥글기", "Corner radius" },
-            { "안쪽 여백", "Inner padding" },
             { "닫기", "Close" },
             { "할 일 한 줄 개수", "To-dos per row" },
             { "할 일 채우는 순서", "To-do fill order" },
@@ -441,6 +440,8 @@ namespace ClockWidget
             { "위에서부터 한 줄 개수만큼 왼쪽에서 오른쪽으로 채웁니다. 꺼진 항목은 건너뜁니다.", "Items fill each row left to right from the top of the list. Items that are off are skipped." },
             { "시스템 항목 사이 간격", "System item spacing" },
             { "시스템 줄 간격", "System row spacing" },
+            { "좌우 여백", "Side padding" },
+            { "상하 여백", "Top/bottom padding" },
         };
     }
 }
